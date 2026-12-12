@@ -1,0 +1,26 @@
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies & Build Artifacts
+node_modules/
+.next/
+dist/
+build/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Scratch & OS
+tmp/
+.DS_Store
+coverage/
+
+# Local-only harness docs
+CLAUDE.md
+SATURDAY_LAUNCHPAD.md
+
+# Tavily CLI cache
+.tavily/
