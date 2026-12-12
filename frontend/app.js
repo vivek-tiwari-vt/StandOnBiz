@@ -44,7 +44,7 @@ const h = (tag, props = {}, ...kids) => {
 };
 
 const hostname = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
-const isHttp = (u) => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+const isHttp = (u) => { try { return new URL(u).protocol === "https:"; } catch { return false; } };
 const link = (url, text) => isHttp(url)
   ? h("a", { href: url, target: "_blank", rel: "noopener" }, text || hostname(url))
   : h("span", {}, text || "");

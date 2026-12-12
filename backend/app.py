@@ -16,9 +16,8 @@ from pydantic import BaseModel
 from tavily import TavilyClient
 
 load_dotenv(find_dotenv(usecwd=True))
-_missing = [k for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY") if not os.getenv(k)]
-if _missing:
-    raise RuntimeError(f"Missing env var(s): {', '.join(_missing)}. Put them in .env.")
+if not os.getenv("TAVILY_API_KEY"):
+    raise RuntimeError("Missing env var: TAVILY_API_KEY. Put it in .env.")
 
 MODEL = "claude-sonnet-5-5"
 DISCLAIMER = "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
@@ -26,8 +25,27 @@ STAGES = ["scanning_competitors", "mining_reviews", "finding_platforms"]
 
 app = FastAPI()
 tav = TavilyClient()
-claude = Anthropic()
+_claude: Anthropic | None = None
 SESSIONS: dict[str, dict] = {}
+
+
+def cited_https(url: str | None) -> bool:
+    if not url:
+        return False
+    cleaned = str(url).strip()
+    if not cleaned.startswith("https://"):
+        return False
+    lowered = cleaned.lower()
+    return "google.com/search" not in lowered and "google.com/maps/search" not in lowered
+
+
+def claude_client() -> Anthropic:
+    global _claude
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        raise RuntimeError("Missing ANTHROPIC_API_KEY. Put it in .env before building the lane.")
+    if _claude is None:
+        _claude = Anthropic()
+    return _claude
 
 
 def explain(exc: Exception) -> str:
@@ -105,6 +123,13 @@ def is_competitor(r: dict) -> bool:
         and not re.search(r"how[- ]to|/blog/|steps", f"{r['url']} {r.get('title', '')}".lower())
 
 
+def chicago_platform(r: dict) -> bool:
+    blob = f"{r.get('url', '')} {r.get('title', '')}".lower()
+    if "boatplanet.com" in blob and "/il/" not in blob and "chicago" not in blob and "illinois" not in blob:
+        return False
+    return True
+
+
 async def worker(s: dict) -> None:
     b = s["business"]
     specialty, trade, area = b["suspectedSpecialty"], b["trade"], b["chicagoArea"]
@@ -113,7 +138,7 @@ async def worker(s: dict) -> None:
 
     async def search(query: str, max_results: int = 5, **kw) -> list[dict]:
         res = await asyncio.to_thread(tav.search, query=query, search_depth="basic", max_results=max_results, **kw)
-        return [r for r in res.get("results", []) if str(r.get("url", "")).startswith("https://") and r.get("content")]
+        return [r for r in res.get("results", []) if cited_https(r.get("url")) and r.get("content")]
 
     async def run(kind: str, query: str, **kw) -> list[dict]:
         nonlocal done
@@ -122,8 +147,22 @@ async def worker(s: dict) -> None:
             items = [r for r in items if is_competitor(r)]
         if kind == "review" and len({domain(r["url"]) for r in items}) < 2:
             items += await search(f"{specialty} {trade} Chicago reviews complaints")
+        if kind == "platform":
+            items = [r for r in items if chicago_platform(r)]
+        seen_urls = {item["sourceUrl"] for item in s["liveTicker"]}
+        gbp_hits = sum(1 for item in s["liveTicker"] if "support.google.com" in item["sourceUrl"])
+        fresh = []
         for r in items:
+            if r["url"] in seen_urls:
+                continue
+            if "support.google.com" in r["url"]:
+                if gbp_hits >= 2:
+                    continue
+                gbp_hits += 1
+            seen_urls.add(r["url"])
+            fresh.append(r)
             s["liveTicker"].append({"label": r.get("title") or r["url"], "sourceUrl": r["url"], "kind": kind})
+        items = fresh
         s["evidenceCount"] = len(s["liveTicker"])
         done += 1
         s["workerStage"] = STAGES[min(done, len(STAGES) - 1)]
@@ -264,7 +303,7 @@ def synthesize(s: dict, answers: dict) -> dict:
               "Respond only by calling the submit_report tool. 3-6 competitors and 3-5 platforms, each citing the evidenceId "
               "of the evidence item that supports it; competitors may cite only (competitor) or (review) evidence, platforms only (platform) evidence; competitors must be real nearby businesses named in the evidence. "
               "Do not invent URLs, prices or statistics. Never mention evidence ids in any text field. The handout must be ready to paste into a Google Business Profile and homepage.")
-    r = claude.messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[REPORT_TOOL],
+    r = claude_client().messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[REPORT_TOOL],
                                messages=[{"role": "user", "content": prompt}])
     print(f"synthesize: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens}", flush=True)
     if r.stop_reason == "max_tokens":
