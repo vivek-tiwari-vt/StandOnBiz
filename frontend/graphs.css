@@ -1,0 +1,30 @@
+.r-graphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.r-graphs .r-graph { margin: 0; font-size: 14px; }
+.r-graph figcaption { margin-bottom: 20px; }
+.r-graph strong { font: 600 14px/1.5 ui-monospace, monospace; }
+.r-mix { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
+.r-ring { display: grid; place-items: center; width: 108px; margin: auto; }
+.r-ring > * { grid-area: 1 / 1; }
+.r-ring strong { font: 500 2.25rem/1 "Fraunces", Georgia, serif; }
+.r-ring svg { display: block; width: 100%; transform: rotate(-90deg); fill: none; stroke-width: 14; }
+.r-legend { flex: 1 1 150px; display: grid; gap: 14px; }
+.r-legend > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-left: 4px solid;
+  padding-left: 8px;
+}
+.r-measure { display: grid; grid-template-columns: 7rem 1fr 2rem; align-items: center; gap: 8px; }
+.r-measure strong { text-align: right; }
+.r-track { height: 10px; background: var(--rule); }
+.r-track > div { height: 100%; background: var(--lake); }
+.r-limits { grid-column: 1 / -1; }
+.r-limits .r-measure { grid-template-columns: min(48%, 14rem) 1fr 4rem; }
+.r-limits .r-track { height: 6px; }
+.r-limits .r-track > div { background: var(--ink); }

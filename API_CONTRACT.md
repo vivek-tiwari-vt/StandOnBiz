@@ -1,6 +1,6 @@
-# Pick a Lane: API contract v2
+# Stand on Biz API contract v2
 
-The single source for payload shapes. Product rules live in `PRD_Pick_a_Lane.md`. Where this file and the PRD disagree, this file wins for shapes, and the PRD wins for positioning logic.
+This contract defines the request and report shapes. See the [README](README.md) for the product decisions behind them.
 
 v2 replaces the v1 6-field intake with the owner flow: **location (≤3-mile radius) → main business → services offered → specialty**. It adds three blueprints to the report: website, ads, and Google + AI search.
 
@@ -51,7 +51,7 @@ Shared demo presets, so the frontend and backend never drift.
 
 ## 2. `POST /api/sessions`
 
-The intake is asked one question at a time in the UI and sent once, after the last answer. The response returns in under 300 ms. The Tavily worker starts in the background.
+The intake is asked one question at a time in the UI and sent once, after the last answer. Local sessions start research in a background task. With Supabase, the first poll or completion request claims the queued session and runs research.
 
 Request `IntakeV2`, validated server-side (FastAPI/pydantic, 422 on failure):
 
@@ -94,6 +94,7 @@ Response `422` (FastAPI default): `{ "detail": [ { "loc": ["body","radiusMiles"]
   "dynamicQ2Hint": "Nearby: Marine Gelcoat Repair; Skyway Yacht Works",
   "evidence": [ { "id": "E1", "kind": "competitor", "url": "https://...", "title": "...", "content": "..." } ],
   "report": null,
+  "sectionErrors": {},
   "error": null
 }
 ```
@@ -109,12 +110,14 @@ The server awaits the worker and then synthesizes in two stages:
 1. `synthesizing_lane`: Claude call A returns `differentiation`, `competitors`, `platforms` and `handout`. Citations are filled server-side.
 2. `synthesizing_blueprints`: Claude calls B (`websiteBlueprint`) and C (`adsBlueprint` + `searchVisibility`) run **in parallel**. Each receives call A's `recommendedLane` and `stopLeadingWith`, so they agree with it.
 
-Response `200`: `{ "report": PickALaneReportV2 }`. The call is idempotent once ready.
+Response `200`: `{ "report": PickALaneReportV2, "sectionErrors": {} }`. Both GET and POST can include a `sectionErrors` map from missing blueprint keys to plain-language errors. On a partial success the completed sections remain available. Concurrent builds can return `409`, in which case continue polling. The call is idempotent once ready.
+Response `503` indicates research is still running. Continue polling before trying completion again.
+
 Response `502`: `{ "detail": "plain-language error" }`. A failed synthesis can be retried by calling again. Only a worker failure is final.
 
 ## 5. `PickALaneReportV2`
 
-Limits marked ✂ are enforced server-side. Items over the limit are dropped, not truncated mid-word.
+The server drops overlong list entries and shortens individual copy fields at word boundaries. Requested list sizes are targets and may be lower after validation.
 
 ```json
 {

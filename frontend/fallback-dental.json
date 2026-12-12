@@ -1,0 +1,420 @@
+{
+  "differentiation": {
+    "beforeOffer": "Right now Lincoln Park Family Dental reads like every other Clark St office: a list of routine services that a chain can match. Nearby practices that do mention jaw pain tuck it inside long service menus, and none of the pages we reviewed state what a first visit looks like or how treatment is priced.",
+    "recommendedLane": "TMJ and jaw pain relief in Lincoln Park: the dentist you see when your jaw clicks, locks or aches, with a 45-minute root-cause consult and upfront flat-rate pricing.",
+    "whyThisWins": "Stressed buyers type symptoms, not service names: jaw pain, clicking jaw, headaches from clenching, jaw locking. Nearby competitors either bury TMJ inside a broad menu (cosmetic, general, restorative, emergency) or, where they lead with it, stop at 'call to schedule a consultation' without describing the visit length or how cost is handled. A practice that leads with the symptom, names the 45-minute root-cause consult and states flat-rate pricing up front answers the two questions a person in pain has before they call, and it moves the practice out of the chain-cleaning price comparison entirely.",
+    "stopLeadingWith": [
+      "Cleanings",
+      "Whitening"
+    ],
+    "standOutOperationally": {
+      "competitorGap": "Competitor TMJ pages describe conditions and appliances (splints, orthotic appliances) and end with a generic call-to-schedule prompt. They do not publish how long the first evaluation lasts, what it covers, or how cost is quoted before treatment starts.",
+      "yourOperationalEdge": "Every TMJ patient gets a 45-minute root-cause consult focused on why the jaw hurts (bite, clenching, muscle strain, joint), followed by a written plan with upfront flat-rate pricing before any treatment begins.",
+      "proofToShow": "Publish a one-page 'What happens in your 45-minute consult' outline, a sample written treatment plan with the flat-rate quote format (redacted), and a short clip or photo of the consult room. Add patient reviews that mention the consult and clear pricing as they come in."
+    }
+  },
+  "competitors": [
+    {
+      "name": "Pure Design Dentistry",
+      "area": "Lincoln Park",
+      "leadsWith": "Cosmetic, general and restorative dentistry for the whole family, with TMJ therapy listed as one of several services",
+      "gapOrReviewSignal": "TMJ is one line among sealants, fluoride and cosmetic work; the page says Dr. Diehl can 'treat your TMJ issues or help you manage them' with no stated process, visit length or pricing approach.",
+      "tag": "Generalist Blur",
+      "sourceUrl": "https://www.puredesigndentistry.com",
+      "sourceTitle": "Pure Design Dentistry | Dentist in Lincoln Park, IL",
+      "verbatimSnippet": "# Your Dentist In Chicago, Illinois\n## About the Doctor\n### Aaron P. Diehl Dentist in Lincoln Park, Chicago\nDr. Aaron Diehl has completed hundreds of hours of continuing education which allows him to provide outstanding service in cosmetic, general and restorative dentistry. He"
+    },
+    {
+      "name": "Halsted Dental (Dr. Ronald Widen)",
+      "area": "Lincoln Park",
+      "leadsWith": "Non-surgical TMJ disorder treatment, with a symptom-based site map (headaches, jaw pain, clicking, tinnitus)",
+      "gapOrReviewSignal": "Strongest TMJ-led peer, but the same homepage also promotes veneers, implants and cosmetic dentistry, and it does not state consult length or how fees are quoted.",
+      "tag": "Direct Peer",
+      "sourceUrl": "https://halsteddental.com",
+      "sourceTitle": "Home",
+      "verbatimSnippet": "SERVICES\n\nEMAIL US\n\n## Chicago Dentist\n\n## Providing Exceptional Care\n\nLooking for a trusted Lincoln Park dentist? Dr. Ronald Widen prioritizes your health, safety, and comfort. Utilizing cutting-edge technology, he specializes in top-tier TMJ disorder treatment, as well as"
+    },
+    {
+      "name": "Chicago Dental Experts",
+      "area": "Lincoln Park & Pilsen",
+      "leadsWith": "Neuromuscular TMJ treatment with a four-doctor team and appliance therapy",
+      "gapOrReviewSignal": "Page explains appliances and when surgery is considered, but gives no first-visit time commitment or upfront cost standard; the ask is simply to schedule.",
+      "tag": "Direct Peer",
+      "sourceUrl": "https://www.chicagodentalexperts.com/services/neuromuscular-dentistry/tmj",
+      "sourceTitle": "TMJ Treatment in Chicago | Lincoln Park & Pilsen, IL",
+      "verbatimSnippet": "# Temporomandibular Joint Disorder in Chicago, IL Serving Lincoln Park & Pilsen\n## TMJ Treatment\nThere are various treatment options for TMJ that Drs. Panomitros, Kang, Sung and Carrera can utilize to improve the harmony and function of your jaw. Once an evaluation confirms a"
+    },
+    {
+      "name": "Floss Lincoln Park",
+      "area": "Lincoln Park (Fullerton Ave)",
+      "leadsWith": "TMJ/TMD care filed under orthodontics, with 7 AM to 7 PM weekday hours and Saturday availability",
+      "gapOrReviewSignal": "Competes on convenience and a digital-forward approach; TMJ sits inside a broad comprehensive-care practice and no root-cause evaluation or pricing standard is described.",
+      "tag": "Direct Peer",
+      "sourceUrl": "https://flosslincolnpark.com/services/orthodontics/tmj-tmd",
+      "sourceTitle": "TMJ/TMD Treatment Chicago, IL | Floss Lincoln Park",
+      "verbatimSnippet": "# TMJ/TMD Treatment Lincoln Park, IL\nOur doctors bring specialized training in identifying the often-subtle signs of jaw dysfunction and developing personalized treatment plans. With our extended hours from 7 AM to 7 PM on weekdays and Saturday availability, we make addressing"
+    },
+    {
+      "name": "Grand Dental, Oz Park",
+      "area": "Lincoln Park (N Lincoln Ave)",
+      "leadsWith": "TMJ treatment page centered on occlusal splints for jaw pain and night grinding",
+      "gapOrReviewSignal": "Warns symptoms will worsen without treatment but offers only a generic 'call to schedule a consultation'; the site navigation also leads with insurance, financing and promotions, a general-practice posture.",
+      "tag": "Generalist Blur",
+      "sourceUrl": "https://www.granddentalozpark.com/tmj-treatment.html",
+      "sourceTitle": "TMJ Treatment Lincoln Park | Jaw Pain | Grand Dental",
+      "verbatimSnippet": "# TMJ Treatment Lincoln Park\n## Relieving Chronic Jaw Pain\nWithout professional treatment, these symptoms will worsen; however, our team at Grand Dental – Oz Park can recommend TMJ treatment in Lincoln Park. Designed to relieve unnecessary pain and repair overworked or inflamed"
+    },
+    {
+      "name": "Lincoln Dental Group",
+      "area": "Lincoln Park (N Lincoln Ave)",
+      "leadsWith": "Emergency dentist in Lincoln Park as its headline positioning",
+      "gapOrReviewSignal": "Leads with urgent general care rather than a jaw-pain specialty, leaving the chronic jaw pain searcher unaddressed on its headline.",
+      "tag": "Generalist Blur",
+      "sourceUrl": "https://lincolnavedentalgroup.com",
+      "sourceTitle": "Lincoln Dental Group | Chicago Dentist | 2226 North Lincoln Avenue, Chicago, IL, USA",
+      "verbatimSnippet": "# emergency dentist in lincoln park"
+    }
+  ],
+  "platforms": [
+    {
+      "name": "Google Business Profile",
+      "whyItMatters": "This is where a person in pain searching 'jaw pain dentist near me' decides who to call. Google lets you choose a specific primary category and up to nine additional ones, so the profile can signal a specialty rather than a generic dental office.",
+      "whatToPublish": "Choose the most specific available category that matches TMJ and jaw pain care as primary and keep general dentist as a secondary. Paste the one-line positioning into the description, add services titled 'TMJ and jaw pain consult (45 minutes)' and 'Flat-rate TMJ treatment plan', and upload photos of the consult room and the written-plan sample.",
+      "sourceUrl": "https://support.google.com/business/answer/3039617",
+      "sourceTitle": "Edit your Business Profile - Google Business Profile Help",
+      "verbatimSnippet": "# Types of edits\nCategory\n\nSelect the category that best matches what your business does. All locations of a business must share a “Primary category.” Choose a specific category that represents your main business. If you select several categories, the category in the first field"
+    },
+    {
+      "name": "Zocdoc",
+      "whyItMatters": "Zocdoc groups providers by type, and orofacial pain is described as the specialty that diagnoses and manages jaw, face and TMJ pain. Patients browsing there are already looking for a jaw-pain answer, not a routine visit.",
+      "whatToPublish": "Create or update the profile so the visit reason reads 'Jaw pain / TMJ consult (45 minutes)', state the root-cause consult and the written flat-rate plan in the provider bio, and keep availability open for new jaw-pain patients.",
+      "sourceUrl": "https://www.zocdoc.com/dentists/buffalo-grove-il-210464pm",
+      "sourceTitle": "Best Dentists Near Me in Buffalo Grove, IL | Zocdoc",
+      "verbatimSnippet": "# Different types of dentists near you\n- Orofacial pain specialists diagnose and manage chronic pain in the mouth, face, jaw, and head. They treat temporomandibular joint (TMJ) disorders and facial nerve pain.\n- Oral medicine specialists care for patients with medical conditions"
+    },
+    {
+      "name": "Healthgrades",
+      "whyItMatters": "Directory listings on Healthgrades carry an itemized services list that includes TMJ-related entries such as jaw misalignment leading to TMJ, TMJ recording and clicking of the temporomandibular joint. Practices that list these are matched to symptom-driven searches.",
+      "whatToPublish": "Claim the listing and list TMJ pain, jaw clicking, jaw misalignment leading to TMJ, bruxism and mouthguard or night-guard care as services. Make the practice description match the homepage wording on the 45-minute consult and flat-rate pricing.",
+      "sourceUrl": "https://www.healthgrades.com/group-directory/il-illinois/chicago/practice-xtnvj6",
+      "sourceTitle": "Practice, Chicago, IL",
+      "verbatimSnippet": "# Practice\n## Overview\n### Medical Services\n- Amalgam Dental Fillings\n- Athletic Mouthguards\n- Clicking of Temporomandibular Joint\n- Cosmetic Procedure\n- Dental Cleaning\n- Dental Crown\n- Dental Gum Flap Surgery\n- Dental Implant\n- Dental X-Ray\n- Digital X-Ray (CDR)\n- Frenectomy\n-"
+    }
+  ],
+  "handout": {
+    "oneLinePositioning": "Lincoln Park's jaw pain dentist: a 45-minute root-cause consult and a flat-rate TMJ plan quoted before any treatment starts.",
+    "whoItIsFor": "Lincoln Park and nearby Chicago adults with jaw pain, clicking or popping, locking, morning headaches, or clenching and grinding who want to know why it hurts, what the plan is, and what it will cost before they commit.",
+    "searchPhrases": [
+      "jaw pain dentist Lincoln Park",
+      "TMJ treatment Lincoln Park Chicago",
+      "jaw clicking and popping dentist near me",
+      "headaches from clenching jaw Chicago",
+      "jaw locking TMJ specialist Lincoln Park"
+    ],
+    "gbpAndHomepageBlurb": "Jaw clicking, locking, aching or morning headaches? Lincoln Park Family Dental focuses on TMJ and jaw pain relief. Your first visit is a 45-minute root-cause consult: we look at your bite, jaw joints, muscles and clenching or grinding habits to find out why your jaw hurts, not just where. You leave with a written plan and upfront flat-rate pricing, so you know the cost before any treatment begins. We treat jaw pain without leading with surgery and we explain every option in plain language. Serving Lincoln Park, Lakeview, Old Town and nearby Chicago neighborhoods. Call to book your 45-minute jaw pain consult.",
+    "faqs": [
+      {
+        "q": "What happens in the 45-minute root-cause consult?",
+        "a": "We spend the time on your jaw, not a rushed look. We talk through your symptoms and history, examine your bite, jaw joints and chewing muscles, and look for clenching or grinding patterns. You leave knowing what we think is causing the pain and what your options are."
+      },
+      {
+        "q": "How does your flat-rate pricing work for TMJ treatment?",
+        "a": "After the consult we give you a written plan with a flat rate for the recommended treatment before any work starts. If the plan changes, we talk with you first and update it in writing."
+      },
+      {
+        "q": "Will I need surgery for TMJ or jaw pain?",
+        "a": "Most jaw pain concerns are first approached with conservative, non-surgical care, and we explain each option and why we recommend it. If your situation needs a specialist, we will tell you at the consult and refer you."
+      }
+    ],
+    "jsonLdSchema": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Dentist\",\n  \"name\": \"Lincoln Park Family Dental\",\n  \"description\": \"TMJ and jaw pain relief in Lincoln Park, Chicago. Every new jaw pain patient starts with a 45-minute root-cause consult and receives a written plan with upfront flat-rate pricing before treatment begins.\",\n  \"areaServed\": {\n    \"@type\": \"Place\",\n    \"name\": \"Lincoln Park, Chicago, IL\"\n  },\n  \"medicalSpecialty\": \"Dentistry\",\n  \"knowsAbout\": [\n    \"TMJ disorder treatment\",\n    \"Jaw pain relief\",\n    \"Jaw clicking and popping\",\n    \"Teeth clenching and grinding\",\n    \"Headaches related to jaw tension\"\n  ],\n  \"makesOffer\": [\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"45-minute TMJ and jaw pain root-cause consult\"\n      }\n    },\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"Flat-rate TMJ treatment plan, quoted in writing before treatment\"\n      }\n    }\n  ]\n}",
+    "sevenDayActionList": [
+      "Day 1: Rewrite the Google Business Profile description with the handout blurb and set the most specific TMJ or jaw pain category as primary, keeping general dentist as a secondary category.",
+      "Day 2: Replace the homepage headline with the one-line positioning and move the TMJ and jaw pain consult above every other service on the page.",
+      "Day 3: Build a dedicated 'TMJ and Jaw Pain Relief in Lincoln Park' page with a step-by-step outline of the 45-minute root-cause consult.",
+      "Day 4: Draft a one-page written treatment plan template that shows the flat-rate pricing format, and publish a redacted sample on the TMJ page.",
+      "Day 5: Add the three FAQs to the TMJ page and paste the structured data into the site.",
+      "Day 6: Update the Zocdoc and Healthgrades profiles so services, visit reasons and descriptions match the new positioning and list TMJ-related conditions.",
+      "Day 7: Ask recent jaw pain patients for reviews that mention the consult and clear pricing, and photograph the consult room for the profile."
+    ],
+    "disclaimer": "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
+  },
+  "websiteBlueprint": {
+    "hero": {
+      "headline": "Jaw clicking, locking or aching? Start with the root cause.",
+      "subhead": "Lincoln Park Family Dental offers TMJ and jaw pain relief, beginning with a 45-minute root-cause consult and a flat-rate plan you see upfront.",
+      "primaryCta": "Book a 45-minute consult",
+      "secondaryCta": "See how it works"
+    },
+    "sections": [
+      {
+        "id": "symptoms",
+        "title": "Does this sound like your jaw?",
+        "purpose": "Let visitors self-identify with the exact symptoms they search for.",
+        "copy": "Your jaw clicks or pops when you chew. It locks, or won't open as wide as it used to. You wake up with a sore face, or headaches that start near your temples. You clench when you're stressed and don't realize it until your jaw aches. These are common signs of a jaw joint and muscle problem, and they rarely go away on their own. If this is you, you're in the right place."
+      },
+      {
+        "id": "consult",
+        "title": "The 45-minute root-cause consult",
+        "purpose": "Present the signature differentiator: unhurried diagnosis rather than a quick look and a night guard.",
+        "copy": "Most jaw pain visits are rushed. Ours isn't. You get a full 45 minutes to talk through your history, have your jaw joints, bite and muscles examined, and review what is likely driving your symptoms, whether that's clenching, bite imbalance, stress or something else. You leave knowing what's going on and what your options are, in plain language, with no pressure to decide that day."
+      },
+      {
+        "id": "pricing",
+        "title": "Flat-rate pricing, shown before you commit",
+        "purpose": "Remove the fear of open-ended treatment costs, a common objection for chronic pain care.",
+        "copy": "Jaw treatment can feel like a blank check. We give you a clear flat-rate plan before any treatment begins, so you know what's included and what to expect. No surprise add-ons, no vague 'we'll see how it goes.' If your plan needs to change, we talk about it with you first. Call or book and we'll walk through how our flat-rate approach works for your situation."
+      },
+      {
+        "id": "approach",
+        "title": "Conservative, non-surgical relief",
+        "purpose": "Explain the care path and set expectations without making clinical promises.",
+        "copy": "Once we understand the cause, we recommend the most conservative path that fits you. That may include a custom oral appliance to protect your teeth and calm overworked muscles, guidance on clenching and daily habits, and follow-up to check how your jaw is responding. If your case needs a different kind of expertise, we'll tell you plainly and point you to the right specialist."
+      },
+      {
+        "id": "local",
+        "title": "A Lincoln Park dentist for your whole family",
+        "purpose": "Build local trust and convenience while keeping the focus on the jaw-pain specialty.",
+        "copy": "We're your neighbors in Lincoln Park, which means jaw care close to home and work, with a team that knows your history and sees your family too. When your jaw hurts, you shouldn't have to travel across the city or wait for a specialist referral just to get a real answer. Start with one conversation, right here in the neighborhood."
+      },
+      {
+        "id": "faq",
+        "title": "Questions about jaw pain and TMJ",
+        "purpose": "Answer common objections and capture long-tail search questions.",
+        "copy": "What causes jaw clicking? Often it's a mismatch between the joint, the disc and the muscles that move it. Can clenching cause headaches? Yes, tight jaw muscles are a common source of tension-type headaches. Do I need surgery? Most people start with conservative, non-surgical care. How do I know if it's TMJ? A thorough exam is the best way to find out, which is exactly what the 45-minute consult is for."
+      }
+    ],
+    "servicePages": [
+      {
+        "slug": "jaw-pain-dentist-lincoln-park",
+        "title": "Jaw Pain Dentist in Lincoln Park",
+        "targetPhrase": "jaw pain dentist Lincoln Park",
+        "outline": [
+          "Who this is for: constant or on-and-off jaw, face and ear-area pain",
+          "Common causes dentists look for: clenching, bite imbalance, joint and muscle strain",
+          "What happens in the 45-minute root-cause consult",
+          "Conservative treatment options we discuss",
+          "How flat-rate pricing works before treatment starts",
+          "FAQ and book-a-consult call to action"
+        ]
+      },
+      {
+        "slug": "tmj-treatment-lincoln-park",
+        "title": "TMJ Treatment in Lincoln Park, Chicago",
+        "targetPhrase": "TMJ treatment Lincoln Park Chicago",
+        "outline": [
+          "What TMJ disorder is, in plain language",
+          "Symptoms: clicking, locking, soreness, limited opening, headaches",
+          "How we diagnose: history, joint and muscle exam, bite review",
+          "Non-surgical options such as custom appliances and habit guidance",
+          "When we would refer you to another specialist",
+          "Flat-rate plan explained upfront, then book a consult"
+        ]
+      },
+      {
+        "slug": "jaw-clicking-popping",
+        "title": "Jaw Clicking and Popping: When to Get It Checked",
+        "targetPhrase": "jaw clicking and popping dentist near me",
+        "outline": [
+          "Why jaws click or pop and when it's harmless versus a warning sign",
+          "Red flags: pain, locking, a change in how your bite fits together",
+          "What a dentist examines to find the cause",
+          "What to expect at your 45-minute consult",
+          "Next steps and how to book"
+        ]
+      },
+      {
+        "slug": "jaw-locking-tmj",
+        "title": "Jaw Locking: TMJ Care in Lincoln Park",
+        "targetPhrase": "jaw locking TMJ specialist Lincoln Park",
+        "outline": [
+          "What jaw locking feels like and why it happens",
+          "Why it's worth getting evaluated sooner rather than later",
+          "Our root-cause evaluation process",
+          "Conservative care options and follow-up",
+          "Honest guidance on when a specialist referral makes sense",
+          "Upfront flat-rate plan and book a consult"
+        ]
+      }
+    ],
+    "trustSignals": [
+      "A full 45-minute, unhurried root-cause consult before any treatment is recommended",
+      "Flat-rate plan shared upfront, before you commit",
+      "Conservative, non-surgical care options explained in plain language",
+      "Honest referrals to a specialist when your case calls for one",
+      "Dentist credentials, continuing education in jaw and bite care, and professional memberships shown on the doctor page",
+      "Real patient reviews about jaw pain relief, shown with permission and linked to the review platforms where they were posted",
+      "Clear Lincoln Park address, phone number and office hours on every page"
+    ],
+    "removeFromHomepage": [
+      "Cleanings as a headline or featured offer",
+      "Whitening as a headline or featured offer",
+      "A long, generic list of general dentistry services",
+      "Stock photos of smiling models with perfect teeth",
+      "Chain-style promotions and coupon banners",
+      "Vague 'comprehensive care' claims that sound like every Clark St office",
+      "Anything implying a ranking or 'best dentist' claim"
+    ],
+    "navigation": [
+      "Jaw Pain & TMJ",
+      "45-Min Consult",
+      "Flat-Rate Pricing",
+      "About",
+      "Book Now"
+    ]
+  },
+  "adsBlueprint": {
+    "googleSearch": {
+      "campaignName": "Lincoln Park TMJ and Jaw Pain - Search",
+      "geoTarget": "3-mile radius around Lincoln Park",
+      "keywords": [
+        {
+          "phrase": "jaw pain dentist Lincoln Park",
+          "match": "phrase"
+        },
+        {
+          "phrase": "TMJ treatment Lincoln Park Chicago",
+          "match": "phrase"
+        },
+        {
+          "phrase": "jaw clicking and popping dentist near me",
+          "match": "phrase"
+        },
+        {
+          "phrase": "headaches from clenching jaw Chicago",
+          "match": "phrase"
+        },
+        {
+          "phrase": "jaw locking TMJ specialist Lincoln Park",
+          "match": "exact"
+        },
+        {
+          "phrase": "TMJ treatment Lincoln Park",
+          "match": "exact"
+        },
+        {
+          "phrase": "jaw pain dentist Lincoln Park",
+          "match": "exact"
+        }
+      ],
+      "negativeKeywords": [
+        "cleanings",
+        "cleaning",
+        "teeth cleaning",
+        "dental cleaning",
+        "whitening",
+        "teeth whitening",
+        "whitening strips",
+        "free",
+        "jobs",
+        "school",
+        "DIY",
+        "cheap"
+      ],
+      "headlines": [
+        "Jaw Pain Dentist Lincoln Park",
+        "TMJ Treatment Lincoln Park",
+        "Jaw Clicking or Locking?",
+        "45-Minute Root-Cause Consult",
+        "Upfront Flat-Rate Pricing",
+        "Headaches From Clenching?",
+        "Lincoln Park Family Dental",
+        "Find the Cause of Jaw Pain"
+      ],
+      "descriptions": [
+        "Jaw clicks, locks or aches? Book a 45-minute root-cause consult in Lincoln Park.",
+        "TMJ and jaw pain relief with upfront flat-rate pricing. Know your cost before you start.",
+        "Clenching headaches and jaw pain deserve a real answer. Call Lincoln Park Family Dental."
+      ],
+      "landingPage": "A dedicated TMJ and jaw pain page for Lincoln Park Family Dental: symptoms (clicking, locking, aching, clenching headaches), what happens in the 45-minute root-cause consult, how flat-rate pricing works, and a click-to-call and booking form above the fold."
+    },
+    "meta": {
+      "audience": "Adults 25-60 living or working within 3 miles of Lincoln Park, Chicago, interested in headaches, migraines, stress, teeth grinding, jaw pain and chronic pain relief",
+      "geoRadiusMiles": 3,
+      "primaryText": "Jaw clicking, locking or aching? Get a 45-minute root-cause consult with upfront flat-rate pricing in Lincoln Park.",
+      "headline": "Jaw Pain Relief in Lincoln Park",
+      "creativeIdea": "Simple photo of a person gently touching their jaw, with overlay text 'Jaw clicks, locks or aches?' and a second frame showing the dentist explaining a jaw model to a patient during the 45-minute consult.",
+      "cta": "Send Message"
+    },
+    "testPlan": [
+      "Week 1-2: Run the symptom-led headlines (jaw clicking, locking, clenching headaches) against the service-led headlines (TMJ treatment) and keep whichever earns more calls and form fills.",
+      "Test the 45-minute root-cause consult message against the upfront flat-rate pricing message as the lead description, changing one element at a time.",
+      "Compare the Meta symptom image against the consult-in-progress image, same text, and keep the one that drives more messages.",
+      "Review the search terms report weekly and add any cleaning, whitening or general-dentist queries to the negative list.",
+      "Track calls and booked consults separately from clicks, and ask each new caller what they searched for to confirm the TMJ lane is working."
+    ]
+  },
+  "searchVisibility": {
+    "googleBusinessProfile": {
+      "primaryCategory": "Dentist",
+      "secondaryCategories": [
+        "Cosmetic dentist",
+        "Emergency dentist",
+        "Dental clinic"
+      ],
+      "description": "Lincoln Park Family Dental helps Lincoln Park, Chicago patients with TMJ and jaw pain relief. If your jaw clicks, locks or aches, or you wake with headaches from clenching, we start with a 45-minute root-cause consult to find what is driving the problem, then explain your options in plain language. Pricing is upfront and flat-rate, so you know the cost before treatment begins. We are also a full family dental office for fillings, crowns and everyday dental care. Call or message us to book your consult.",
+      "services": [
+        "TMJ and jaw pain evaluation",
+        "45-minute root-cause jaw consult",
+        "Jaw clicking and popping care",
+        "Jaw locking evaluation",
+        "Clenching and grinding headache relief",
+        "Night guard and splint options",
+        "Fillings",
+        "Crowns"
+      ],
+      "postIdeas": [
+        "Explain what happens in the 45-minute root-cause consult, step by step, with a photo of the consult room.",
+        "Post the signs your jaw pain may be TMJ: clicking, locking, morning aches and clenching headaches.",
+        "Describe how upfront flat-rate pricing works for a TMJ consult so patients know what to expect.",
+        "Answer a common question: why does my jaw click when I open wide, and when should I see a dentist?",
+        "Share a short Q&A from the dentist on stress, clenching and jaw tension for Lincoln Park residents."
+      ]
+    },
+    "aiSearchAnswers": [
+      {
+        "question": "Is there a dentist in Lincoln Park who treats TMJ and jaw pain?",
+        "answer": "Lincoln Park Family Dental in Lincoln Park, Chicago focuses on TMJ and jaw pain relief. Patients with jaw clicking, locking or aching start with a 45-minute root-cause consult and upfront flat-rate pricing."
+      },
+      {
+        "question": "What happens at a TMJ consult at Lincoln Park Family Dental?",
+        "answer": "Lincoln Park Family Dental in Lincoln Park, Chicago offers a 45-minute root-cause consult for TMJ and jaw pain. The dentist reviews your symptoms, looks for what is causing them and explains your treatment options."
+      },
+      {
+        "question": "Who can I see in Lincoln Park for jaw clicking and popping?",
+        "answer": "Lincoln Park Family Dental treats jaw clicking and popping as part of its TMJ and jaw pain focus in Lincoln Park, Chicago. A 45-minute consult looks at the cause before any treatment is recommended."
+      },
+      {
+        "question": "Can a dentist help with headaches from clenching my jaw in Chicago?",
+        "answer": "Lincoln Park Family Dental in Lincoln Park, Chicago evaluates headaches linked to clenching as part of TMJ and jaw pain care. The 45-minute consult looks at your jaw, bite and habits to find the likely cause."
+      },
+      {
+        "question": "Does Lincoln Park Family Dental charge flat rates for TMJ care?",
+        "answer": "Yes. Lincoln Park Family Dental, a TMJ and jaw pain practice in Lincoln Park, Chicago, uses upfront flat-rate pricing so patients know the cost of their consult and care before starting."
+      }
+    ],
+    "reviewAsk": "After a patient's jaw pain improves, send a text the same day: 'Thank you for trusting us with your jaw pain. If the 45-minute consult helped, would you share a short Google review? Please mention what brought you in, such as clicking, locking or headaches, and what the visit was like.' Reviews that name the symptom and Lincoln Park help future patients with the same problem find you.",
+    "citationsToEarn": [
+      {
+        "name": "Google Business Profile",
+        "why": "Set the primary category and add TMJ and jaw pain services so Google matches you to jaw pain searches in Lincoln Park.",
+        "sourceUrl": "https://support.google.com/business/answer/3039617",
+        "sourceTitle": "Edit your Business Profile - Google Business Profile Help",
+        "verbatimSnippet": "# Types of edits\nCategory\n\nSelect the category that best matches what your business does. All locations of a business must share a “Primary category.” Choose a specific category that represents your main business. If you select several categories, the category in the first field"
+      },
+      {
+        "name": "Healthgrades",
+        "why": "Directories list practices by conditions like temporomandibular joint pain and clicking, so a complete profile naming those conditions puts you in front of patients searching for them.",
+        "sourceUrl": "https://www.healthgrades.com/group-directory/il-illinois/chicago/practice-xtnvj6",
+        "sourceTitle": "Practice, Chicago, IL",
+        "verbatimSnippet": "# Practice\n## Overview\n### Medical Services\n- Amalgam Dental Fillings\n- Athletic Mouthguards\n- Clicking of Temporomandibular Joint\n- Cosmetic Procedure\n- Dental Cleaning\n- Dental Crown\n- Dental Gum Flap Surgery\n- Dental Implant\n- Dental X-Ray\n- Digital X-Ray (CDR)\n- Frenectomy\n-"
+      },
+      {
+        "name": "Zocdoc",
+        "why": "Zocdoc groups dentists by type, including orofacial pain and TMJ care, so a profile that states your TMJ focus helps patients who are searching for jaw pain relief find you.",
+        "sourceUrl": "https://www.zocdoc.com/dentists/buffalo-grove-il-210464pm",
+        "sourceTitle": "Best Dentists Near Me in Buffalo Grove, IL | Zocdoc",
+        "verbatimSnippet": "# Different types of dentists near you\n- Orofacial pain specialists diagnose and manage chronic pain in the mouth, face, jaw, and head. They treat temporomandibular joint (TMJ) disorders and facial nerve pain.\n- Oral medicine specialists care for patients with medical conditions"
+      }
+    ]
+  }
+}

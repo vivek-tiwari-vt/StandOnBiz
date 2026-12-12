@@ -1,0 +1,13 @@
+.watch-panel, #watch-home details {
+  padding-top: 14px;
+  margin-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.watch-panel strong { display: block; color: var(--lake); }
+.watch-panel summary, #watch-home summary { color: var(--lake); cursor: pointer; font-weight: 600; }
+.watch-panel button { margin: 6px 6px 0 0; }
+#watch-home details > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; }
+#watch-home a { color: var(--lake); overflow-wrap: anywhere; }
+#watch-home button { flex: none; font: inherit; border: 1px solid var(--rule); padding: 6px; background: var(--card); color: var(--ink); border-radius: 6px; cursor: pointer; }
