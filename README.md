@@ -10,7 +10,7 @@ Built for the Main Street track at Chicago Claude Community × Tavily Build Day.
 
 A boat owner with a cracked hull needs to know who can assess it, how soon they will hear back, and what happens before repairs begin. A shop advertising charters, captaining and fiberglass work gives all three services equal space. That makes the answers hard to find.
 
-In the [boat example](frontend/fallback-demo.json), the shop leads with **hull and gelcoat repair at Burnham Harbor**. Its proof is a same-day response to damage photos and a written scope before work starts. The website asks for photos. The search campaign excludes charter queries. The shop can still sell charters.
+In the [boat example](frontend/fallback-demo.json), the shop leads with **hull and gelcoat repair at Burnham Harbor**. Its proof is a same-day response to damage photos and a written scope before work starts. The website asks for photos. The proposed search campaign lists charter terms as negative keywords. The shop can still sell charters.
 
 That distinction shapes the intake. The owner names a specialty, chooses which services to take out of the headline, and says what they can actually prove. Before publishing, they should verify every promise in the generated copy.
 
@@ -32,7 +32,7 @@ That distinction shapes the intake. The owner names a specialty, chooses which s
 4. **Execution plan.** Two parallel Claude calls produce the website plan and the combined ads and search plan. Python checks copy limits, applies the selected ad radius and adds excluded services to the negative keywords. The [renderer](frontend/report.js) shows the available sections and flags individual failures.
 5. **Follow-up.** [Charts](frontend/graphs.js) count the competitors in this report, keyword types and characters used. [Competitor watch](frontend/watch.js) stores a public excerpt in this browser and compares it when a later report cites the same URL. Changes can reflect a different excerpt. There is no scheduled monitoring.
 
-**Why JSON matters.** In the boat report, `stopLeadingWith` includes `"Charters"`. The UI strikes it through, the backend adds `"charters"` to the negative keywords, and the handout repeats the decision. One value drives three behaviors without asking a model to interpret prose again.
+**Why JSON matters.** In the boat report, `stopLeadingWith` includes `"Charters"`. The UI strikes it through, the backend ensures `"charters"` appears among the negative keywords, and the handout repeats the decision. One value drives three behaviors without asking a model to interpret prose again.
 
 ## Run locally
 

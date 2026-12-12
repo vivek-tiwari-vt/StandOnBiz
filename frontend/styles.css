@@ -156,7 +156,7 @@ main { padding-top: clamp(18px, 4vh, 42px); overflow-wrap: anywhere; }
   gap: clamp(26px, 5vw, 68px);
   margin: clamp(12px, 4vh, 46px) 0 clamp(32px, 7vh, 70px);
 }
-.welcome h2, .how h3 {
+.welcome h2, .how h3, .example h2, .example dd:last-child {
   margin: 0;
   font: 500 clamp(3rem, 5.2vw, 4.8rem)/1.02 "Fraunces", Georgia, serif;
   letter-spacing: -.045em;
@@ -179,8 +179,16 @@ main { padding-top: clamp(18px, 4vh, 42px); overflow-wrap: anywhere; }
 .how h3 { font-size: 1.55rem; letter-spacing: -.02em; line-height: 1.2; }
 .how h3::before { content: counter(list-item, decimal-leading-zero); color: var(--lake); font: 14px ui-monospace, monospace; margin-right: 12px; }
 .how p { color: var(--ink-2); margin: 10px 0; }
+.example { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin-top: 32px; }
+.example h2, .example dd:last-child { font-size: 1.8rem; line-height: 1.15; letter-spacing: -.02em; }
+.example p, .example s { color: var(--ink-2); }
+.example dl, .example dd { margin: 0; }
+.example dt { font: 13px/1.6 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .05em; }
+.example dt + dd { margin-top: 4px; }
+.example dd + dt { margin-top: 14px; }
+.example dd:last-child { color: var(--lake); }
 @media (max-width: 767px) {
-  .welcome, .how { grid-template-columns: 1fr; gap: 20px; }
+  .welcome, .how, .example { grid-template-columns: 1fr; gap: 20px; }
   .welcome h2 { font-size: clamp(2.6rem, 10vw, 3.8rem); }
   .welcome p { font-size: 1rem; }
   .welcome .row { gap: 12px; margin-top: 18px; }
