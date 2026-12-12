@@ -24,3 +24,11 @@ SATURDAY_LAUNCHPAD.md
 
 # Tavily CLI cache
 .tavily/
+
+# Local agent configuration and Vercel project metadata
+.agents/skills/
+.claude/skills/
+.claude/launch.json
+.mcp.json
+skills-lock.json
+.vercel/

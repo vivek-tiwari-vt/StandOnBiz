@@ -1,61 +1,71 @@
-# Pick a Lane
+# Stand on Biz
 
-Pick a Lane is a Chicago positioning workbench for independent service businesses. An owner who currently advertises several jobs at once — captaining, charters, and fiberglass repair, or cleanings, whitening, and jaw-pain care — uses it to choose one specialty and get copy they can paste the same day.
+**What should a local business be known for, and what can it show customers to back that up?** Stand on Biz helps independent service businesses choose one specialty to lead with, check it against nearby competitors, and turn it into a homepage, ads and a seven-day plan.
 
-The recommendation comes from live public evidence: nearby competitor pages, public reviews, and the directories where that trade actually gets found. Tavily collects the evidence. Claude turns it into one lane, a stop-leading-with list, cited competitor and platform cards, and a paste-ready handout.
+[Try it live](https://standonbiz.vercel.app/) · [Boat repair report](https://standonbiz.vercel.app/?fallback=demo) · [Dental report](https://standonbiz.vercel.app/?fallback=dental)
 
-This repo is the Main Street entry for the Chicago Claude Community × Tavily Build Day.
+Built for the Main Street track at Chicago Claude Community × Tavily Build Day. The two example reports are saved runs. They open without calling Tavily or Claude.
 
-## What an owner does
+## One decision, carried through the whole report
 
-1. Answers four questions: location and radius (1, 2, or 3 miles), main business, services offered, and the specialty they want to be known for.
-2. Starts research. The scan begins immediately and keeps running while the owner answers two follow-up questions.
-3. Reads the lane report: what to lead with, what to stop leading with, cited nearby competitors, trade platforms, and a handout with search phrases, FAQs, JSON-LD, and a 7-day checklist.
+A boat owner with a cracked hull needs to know who can assess it, how soon they will hear back, and what happens before repairs begin. A shop advertising charters, captaining and fiberglass work gives all three services equal space. That makes the answers hard to find.
 
-Two presets are built in:
+In the [boat example](frontend/fallback-demo.json), the shop leads with **hull and gelcoat repair at Burnham Harbor**. Its proof is a same-day response to damage photos and a written scope before work starts. The website asks for photos. The search campaign excludes charter queries. The shop can still sell charters.
 
-- Chicago boat generalist → hull holes and gelcoat repair
-- Lincoln Park dentist → TMJ and jaw pain
+That distinction shapes the intake. The owner names a specialty, chooses which services to take out of the headline, and says what they can actually prove. Before publishing, they should verify every promise in the generated copy.
 
-`?fallback=demo` opens the saved boat snapshot when the live scan is unavailable.
+## Why we built it this way
 
-## How it works
+| Decision | Reason | Trade-off |
+|---|---|---|
+| Ask four questions up front, then two during research | The first four supply enough context to search. The last two capture choices the web cannot make for the owner. | The result depends on honest answers about operational capacity. |
+| Separate retrieval from judgment | Tavily finds public pages. Claude compares the offers and suggests a positioning decision. A reader can follow each citation back to the source. | A search result is a sample. A missing claim on a page does not prove a competitor never offers it. |
+| Return structured JSON and render it in JavaScript | The same fields power the report, charts, copy buttons and saved demos. A headline shuffle or clipboard action needs no model call. | The server and UI must agree on the [report contract](API_CONTRACT.md). |
+| Choose the specialty first, then write the website and ads in parallel | Both writers get the same recommendation, exclusions and search phrases. The owner can read the first result while they finish. | A complete run uses three Claude requests. One failed follow-up can leave a section unavailable. |
+| Keep final actions with the owner | The report gives the owner text to edit, review and copy. It never publishes a site, buys an ad or contacts customers. | The owner still needs to implement the plan. |
 
-The browser talks to a FastAPI app. The same process serves the static page in `frontend/` and the API under `/api`.
+## How a live report works
 
-- `POST /api/sessions` stores the intake and starts the Tavily worker.
-- `GET /api/sessions/{id}` is polled every 1.5 seconds for the research log, source counts, and later the report.
-- `POST /api/sessions/{id}/complete` waits for the worker, then Claude writes the lane report. Website, ads, and Google plus AI search blueprints are requested after the lane is locked.
+1. **Intake.** The browser loads examples from `GET /api/presets`. It sends the reviewed business, location, services and specialty to `POST /api/sessions`. FastAPI validates the fields and returns a session ID plus two follow-up questions.
+2. **Research.** The browser polls `GET /api/sessions/{id}` every 1.5 seconds. The [worker](backend/app.py) searches for competitors, reviews, directories and business profile guidance in parallel. It allows up to six Tavily searches and one extraction request for the top three competitor pages.
+3. **Recommendation.** `POST /api/sessions/{id}/complete` supplies the two answers. Claude returns the proposed specialty, competitor comparisons, platforms and handout through a strict tool schema. The server resolves evidence IDs into HTTPS links and verbatim excerpts. It rejects unknown IDs and wrong source types.
+4. **Execution plan.** Two parallel Claude calls produce the website plan and the combined ads and search plan. Python checks copy limits, applies the selected ad radius and adds excluded services to the negative keywords. The [renderer](frontend/report.js) shows the available sections and flags individual failures.
+5. **Follow-up.** [Charts](frontend/graphs.js) count the competitors in this report, keyword types and characters used. [Competitor watch](frontend/watch.js) stores a public excerpt in this browser and compares it when a later report cites the same URL. Changes can reflect a different excerpt. There is no scheduled monitoring.
 
-Every competitor or platform card keeps a real `https` source link and a verbatim snippet from the Tavily result. Claude cites evidence by id. The server fills the URL and snippet and drops citations that point at the wrong kind of source.
+**Why JSON matters.** In the boat report, `stopLeadingWith` includes `"Charters"`. The UI strikes it through, the backend adds `"charters"` to the negative keywords, and the handout repeats the decision. One value drives three behaviors without asking a model to interpret prose again.
 
-Local runs keep sessions in memory. On Vercel, sessions use Supabase when `SUPABASE_URL` and a server key are present.
+## Run locally
 
-## Run it
+Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/). From the repository root, run the following commands.
 
-From the repo root:
-
-```bash
-cp .env.example .env
-# add TAVILY_API_KEY and ANTHROPIC_API_KEY
-uv sync
-uv run uvicorn backend.app:app --port 8787
+```sh
+uv sync --locked
+cp -n .env.example .env
 ```
 
-Open [http://127.0.0.1:8787/](http://127.0.0.1:8787/).
+Set `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in `.env`. Both are required for the FastAPI server. Existing shell variables take precedence. Keep keys out of the browser and Git.
 
-The live scan needs `TAVILY_API_KEY`. **Build my lane** also needs `ANTHROPIC_API_KEY`. Without the Anthropic key, intake and the research log still work, and the report step returns an error.
+```sh
+uv run uvicorn backend.app:app --host 127.0.0.1 --port 8787
+```
 
-```bash
+Open [the local app](http://127.0.0.1:8787/). For a **key-free demo**, run `python3 -m http.server 8080 --bind 127.0.0.1 --directory frontend` and open the [boat](http://127.0.0.1:8080/?fallback=demo) or [dental](http://127.0.0.1:8080/?fallback=dental) snapshot.
+
+### Verification
+
+```sh
 uv run pytest -q
+uv run python quickstart/verify_reports.py
 ```
 
-## Where the rules live
+The tests use simulated providers. The second command checks both saved reports. With the local API running, `uv run python quickstart/verify_reports.py --live` runs **both paid presets** and checks returned citations against session evidence.
 
-- [`API_CONTRACT.md`](API_CONTRACT.md) — request and response shapes
-- [`PRD_Pick_a_Lane.md`](PRD_Pick_a_Lane.md) — product positioning
-- [`handout-for-frontend.md`](handout-for-frontend.md) — frontend notes for the remaining screens
+### Deployment and limits
 
-Recommendations are based on what nearby competitors, public reviews, and trade directories show. The safety line on every screen is:
+[Vercel](vercel.json) serves the FastAPI app defined by [the Python entrypoint](pyproject.toml). Local sessions use memory by default. Vercel uses Supabase so separate requests can read the same progress. For a new database, apply the [sessions migration](supabase/migrations/202612120001_sessions.sql) once. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` server-side alongside the two provider keys. Set `SESSION_STORE=supabase` to exercise persistence locally.
+
+- The selected 1–3 mile radius controls ad targeting. Search uses locality and ZIP terms. It does not calculate each competitor’s distance.
+- This prototype has no owner sign-in. Treat session IDs as private and keep sensitive customer information out of the intake. Add access controls, spending limits and retention rules before wider use.
+- An excerpt shows what a source said when retrieved. Charts describe the retrieved sample. Neither establishes market share or conversion lift.
 
 > Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement.
