@@ -1,133 +1,419 @@
 {
- "differentiation": {
-  "recommendedLane": "Emergency hull hole and gelcoat damage repair at Burnham Harbor: same-day dockside photo triage, written scope before haul-out.",
-  "beforeOffer": "Captaining, charters, and fiberglass all on one page, so repair customers land beside charter tire-kickers.",
-  "whyThisWins": "A boater with a hole in the hull or a fresh gouge types an urgent problem, not a category. Nearby fiberglass competitors either bundle fiberglass with painting, detailing, engines and storage, or lead with broad 'repair and restoration' language. You are based where the boats are, and hull damage is emergency or same-week work, so the buyer wants fast triage and a clear plan, not a charter brochure. Dropping charters and captaining from page one filters out low-margin inquiries and lets every ad dollar and every page word attract the profitable repair call.",
-  "stopLeadingWith": [
-   "Charters and captaining on the homepage or in repair ads",
-   "The generic phrase 'fiberglass services'",
-   "A long list of unrelated marine offers",
-   "Showroom-shine or detailing language that attracts cosmetic shoppers"
+  "competitors": [
+    {
+      "name": "FiberGlassBoatRepairChicago.com",
+      "area": "Burnham Harbor mobile fiberglass and gelcoat repair",
+      "leadsWith": "Chicago's only dedicated mobile fiberglass and gel coat repair, serving all harbors, and asks customers to send photos of damage with a tape measure for scale",
+      "gapOrReviewSignal": "The closest direct peer: same harbor, same specialty, and already uses photo-based quoting. Win by making the photo step a promised same-day response with a written scope, not just a request for pictures.",
+      "tag": "Direct Peer",
+      "sourceUrl": "https://fiberglassboatrepairchicago.com",
+      "sourceTitle": "Fiber Glass Boat Repair chicago.com",
+      "verbatimSnippet": "# FiberGlassBoatRepairChicago.com\nChicago’s only dedicated mobile marine fiberglass and gel coat boat repair company, proudly serving all Chicago harbors and marinas along Lake Michigan. We bring our shop directly to your boat, saving you the hassle and expense of transporting"
+    },
+    {
+      "name": "Marine Gelcoat Repair",
+      "area": "Gelcoat and fiberglass repair, Chicago area",
+      "leadsWith": "Expert craftsmanship, exact color-matching, and invisible blends across gelcoat, polyflake and accident repair",
+      "gapOrReviewSignal": "Sells finish quality and lists a spread of services, but the page shows no response-time promise, no written-scope step and no emergency hull-hole framing. A panicked owner gets no urgency signal.",
+      "tag": "Direct Peer",
+      "sourceUrl": "https://www.marinegelcoatrepair.com/services-7",
+      "sourceTitle": "Services | Marine Boat Repair",
+      "verbatimSnippet": "# Boat Repair Services\nScratches, dings, and chips in gelcoat not only look bad, but they can also allow water damage if left untreated. This service restores the gelcoat finish with exact color-matching to your boat’s original shade, ensuring the repair blends invisibly."
+    },
+    {
+      "name": "Skyway Yacht Works",
+      "area": "Fiberglass, gelcoat and marine painting, Chicago, Lake Michigan and Indiana",
+      "leadsWith": "Industry-leading results across structural repair, cosmetic restoration and full paint, with broad regional coverage",
+      "gapOrReviewSignal": "Fiberglass repair sits inside a department with marine painting and cosmetic restoration, so an owner with a hole in the hull sees a general yard, not an urgent-repair specialist.",
+      "tag": "Generalist Blur",
+      "sourceUrl": "https://skywayyachtworks.com/service/fiberglass-paint",
+      "sourceTitle": "Skyway Yacht Works - Fiberglass, Gelcoat & Marine Painting",
+      "verbatimSnippet": "# Fiberglass, Gelcoat, and Marine Painting\nAt Skyway Yacht Works, our fiberglass, gelcoat, and marine painting department delivers industry-leading results for sailboats and powerboats throughout Chicago, Lake Michigan, and Indiana. From structural repairs to full cosmetic"
+    },
+    {
+      "name": "The Boat House",
+      "area": "Gelcoat and fiberglass repair, Chicago and Johnsburg",
+      "leadsWith": "Comprehensive maintenance and repair built around busy schedules, with gelcoat explained as a cosmetic and protective layer",
+      "gapOrReviewSignal": "Positions as an all-purpose maintenance provider split across two locations. The copy is about convenience and shine, not about what happens in the first day after hull damage.",
+      "tag": "Generalist Blur",
+      "sourceUrl": "https://www.boathouseh2o.com/chicago-il-gelcoat-fiberglass-repair",
+      "sourceTitle": "Gelcoat & Fiberglass Repair Chicago, IL - Johnsburg, IL - The Boat House",
+      "verbatimSnippet": "Here at The Boat House, we understand that your time is valuable, which is why we offer comprehensive maintenance and repair services tailored to fit even the busiest schedules in Chicago.\n\nWhen it comes to maintaining the sleek, polished look of your boat in Chicago’s"
+    },
+    {
+      "name": "HarborSide Yacht & Boat Detailing",
+      "area": "Burnham Harbor mobile detailing",
+      "leadsWith": "Full marine care lineup at the slip: washdowns, polishing, wax, oxidation removal and ceramic coating",
+      "gapOrReviewSignal": "Owns the cosmetic care search at Burnham Harbor with a long menu of appearance services. It is not a hull-damage repair option, which leaves urgent repair searches open to a repair-only specialist.",
+      "tag": "Generalist Blur",
+      "sourceUrl": "https://harborsideyacht.com/burnham-harbor-boat-detailing",
+      "sourceTitle": "Burnham Harbor Boat Detailing, Chicago | HarborSide",
+      "verbatimSnippet": "# Burnham HarborYacht & Boat Detailing\n## Services We Provide\nHarborSide brings the full marine care lineup directly to your slip:\n- Mobile boat detailing at your slip: we come to the marina, you don't need to be present\n- Recurring washdowns: weekly, biweekly, or monthly"
+    }
   ],
-  "standOutOperationally": {
-   "competitorGap": "Competitor pages promise 'fast, professional' service or broad structural and cosmetic repair, but none shown commits to a specific response step or a written scope before the boat is hauled out. One direct peer only asks for photos with a tape measure, with no stated turnaround.",
-   "yourOperationalEdge": "Send photos of the damage and get same-day dockside photo triage, then a written scope before haul-out so the owner knows what will be done before the boat moves.",
-   "proofToShow": "Before and after hull photos of real hull-hole and gelcoat repairs, a sample written scope, and a visible photo-triage step (what to photograph, what you reply with, and when)."
+  "platforms": [
+    {
+      "name": "Google Business Profile",
+      "whyItMatters": "Google's own guidance says to pick a specific primary category that represents the main business, and extra categories are limited. Putting repair as the primary category, rather than a general one, keeps charter and captain-style browsers from being the first match.",
+      "whatToPublish": "Set the primary category to the most specific boat repair option available, then add fiberglass and gelcoat-related secondary categories only where they truly fit. Paste the handout blurb into the description, list hull hole repair and gelcoat repair as services, and upload before/after photos of finished repairs.",
+      "sourceUrl": "https://support.google.com/business/answer/3039617",
+      "sourceTitle": "Edit your Business Profile - Google Business Profile Help",
+      "verbatimSnippet": "# Types of edits\nCategory\n\nSelect the category that best matches what your business does. All locations of a business must share a “Primary category.” Choose a specific category that represents your main business. If you select several categories, the category in the first field"
+    },
+    {
+      "name": "BoatPlanet Chicago boatyard directory",
+      "whyItMatters": "The directory lists Chicago yards under mixed tags such as engine repair, storage, painting and fiberglass. A listing that says only hull hole and gelcoat repair stands out against that mix.",
+      "whatToPublish": "Claim or request a listing that names Burnham Harbor and South Loop, uses hull hole repair and gelcoat repair as the only services, and includes the one-line positioning plus a before/after photo pair and the same-day photo triage process.",
+      "sourceUrl": "https://boatplanet.com/il/chicago/boatyard",
+      "sourceTitle": "Top 10 Boatyard Companies in Chicago",
+      "verbatimSnippet": "# Crowley's Yacht Yard\n- Boat Builder\n- Boat Heating And Cooling\n- Marine AC Repair\n- Boat Heating Repair\n- Marine Refrigerator Repair\n- Boat Painting\n- Gelcoat Repair [...] \n# Pier 11 Marina\nRentner Marine\n\n## Rentner Marine\n\nRentner marine is a small family business, which was"
+    },
+    {
+      "name": "Yelp",
+      "whyItMatters": "Yelp reviews of a large Chicago yard show how repair buyers write about their worst experiences: new problems after repair and unexpected missing parts. A profile that shows the written scope and photo records answers those fears up front.",
+      "whatToPublish": "Claim the Yelp business page for boat repair, post the written-scope-before-work promise in the About section, add before/after photos, and ask each completed repair customer to review the communication and the scope-to-finish match.",
+      "sourceUrl": "https://m.yelp.com/biz/crowleys-yacht-yard-chicago",
+      "sourceTitle": "CROWLEY’S YACHT YARD - Updated December 2026 - 10 Reviews - 3434 E 95th St, Chicago, Illinois - Boat Repair - Phone Number - Yelp",
+      "verbatimSnippet": "# About this business\nBoat storage & repair with a bricks and mortar & on-line store. We operate one of the largest repair  \nshops in the country with fiberglass, rigging, carpentry, installation and mechanical repair shops.  \nOur store offers marine hardware and soft goods from"
+    }
+  ],
+  "differentiation": {
+    "beforeOffer": "Right now the business presents captaining, charters and fiberglass together. Charter ads pull in browsers who want a ride, while the profitable calls come from owners with damaged hulls. Repair buyers who land on a mixed page can't tell whether this is a repair specialist.",
+    "recommendedLane": "Burnham Harbor hull hole and gelcoat repair: send photos, get a same-day triage answer and a written scope before any work starts.",
+    "whyThisWins": "Nearby fiberglass competitors either blur repair into painting, maintenance and full-yard menus, or sell craftsmanship without a stated response or scope standard. The closest peer already asks for photos with a tape measure but makes no stated promise about what comes back. A hull-hole specialist that answers photos the same day and puts the scope in writing speaks to an owner who is worried about water getting in and about being surprised mid-job. Reviews of a large Chicago yard show that repair customers fear problems appearing after the work, so written scope and before/after photos are the right proof.",
+    "stopLeadingWith": [
+      "Charters",
+      "Captaining",
+      "Detailing"
+    ],
+    "standOutOperationally": {
+      "competitorGap": "Competitors lead with craftsmanship, coverage and long service menus, while public reviews of a big yard show customers worried about new problems and unclear work. None of the competitor pages reviewed state a same-day response or a written scope before work.",
+      "yourOperationalEdge": "Same-day photo triage: the owner sends photos of the damage with a tape measure for scale, and gets a straight answer on whether it is urgent and what the repair involves. A written scope is delivered and agreed before any work starts.",
+      "proofToShow": "Before/after photos of hull hole and gelcoat repairs, a sample written scope with customer details removed, and an example triage reply showing what the owner hears back the same day."
+    }
+  },
+  "handout": {
+    "oneLinePositioning": "Hull hole and gelcoat repair at Burnham Harbor: send photos, get same-day triage and a written scope before any work starts.",
+    "whoItIsFor": "Boat owners at Burnham Harbor and along the South Loop lakefront who have a hole, crack, impact damage or gouged gelcoat and want to know quickly how serious it is and exactly what the repair will involve.",
+    "searchPhrases": [
+      "hole in boat hull repair Chicago",
+      "boat hull damage repair Burnham Harbor",
+      "gelcoat crack repair Chicago boat",
+      "fiberglass boat repair near South Loop",
+      "boat hit something hull damage Chicago"
+    ],
+    "gbpAndHomepageBlurb": "Hole in your hull? Gouged or cracked gelcoat? Lakefront Captain & Fiberglass repairs hull holes and gelcoat damage for boat owners at Burnham Harbor and the South Loop lakefront. Send us photos of the damage with a tape measure beside it for scale, and we triage them the same day so you know how urgent it is and what the repair involves. Before we touch the boat, you get a written scope of the work. When we finish, you get before and after photos of the repair. One specialty, done in the open, so you always know what is being fixed and why.",
+    "faqs": [
+      {
+        "q": "What should I send for same-day triage?",
+        "a": "Send clear photos of the damage from a few angles, with a tape measure next to it so we can judge the size. Tell us where the boat is docked and when the damage happened. We review the photos the same day and tell you how urgent it looks and what the next step is."
+      },
+      {
+        "q": "Will I know what the repair involves before work starts?",
+        "a": "Yes. You receive a written scope before any work begins, describing the damage, the planned repair and the finish. Work starts after you have agreed to it."
+      },
+      {
+        "q": "Can you show me what finished repairs look like?",
+        "a": "Yes. We document hull hole and gelcoat repairs with before and after photos, and we can share examples of similar repairs so you can see the result before you decide."
+      }
+    ],
+    "jsonLdSchema": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"LocalBusiness\",\n  \"name\": \"Lakefront Captain & Fiberglass\",\n  \"description\": \"Hull hole and gelcoat repair for boat owners at Burnham Harbor and the South Loop lakefront in Chicago. Same-day photo triage, written scope before work, and before/after photos of every repair.\",\n  \"areaServed\": [\n    {\n      \"@type\": \"Place\",\n      \"name\": \"Burnham Harbor, Chicago, IL\"\n    },\n    {\n      \"@type\": \"Place\",\n      \"name\": \"South Loop, Chicago, IL\"\n    }\n  ],\n  \"address\": {\n    \"@type\": \"PostalAddress\",\n    \"addressLocality\": \"Chicago\",\n    \"addressRegion\": \"IL\",\n    \"addressCountry\": \"US\"\n  },\n  \"makesOffer\": [\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"Hull hole repair\",\n        \"serviceType\": \"Boat fiberglass repair\"\n      }\n    },\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"Gelcoat repair\",\n        \"serviceType\": \"Boat gelcoat repair\"\n      }\n    }\n  ]\n}",
+    "sevenDayActionList": [
+      "Day 1: Rewrite the homepage headline and first paragraph around hull hole and gelcoat repair at Burnham Harbor, and remove every other service from the top of the page.",
+      "Day 2: Set the Google Business Profile primary category to the most specific boat repair option, trim secondary categories to those that truly fit, and paste in the blurb.",
+      "Day 3: Write a one-page sample written scope (customer details removed) and publish it on the homepage as proof of the scope-before-work standard.",
+      "Day 4: Build a photo triage page and a text or email intake that tells owners to send damage photos with a tape measure beside the damage, and set a same-day reply routine.",
+      "Day 5: Pick the best before/after photo pairs of hull hole and gelcoat repairs, caption each with the damage, the fix and the location, and upload them to the profile and homepage.",
+      "Day 6: Claim or request the BoatPlanet and Yelp listings with the same positioning line, the three FAQs and the same photos.",
+      "Day 7: Add the structured data to the homepage, then ask the most recent repair customers for a review that mentions the triage reply, the written scope and the finished result."
+    ],
+    "disclaimer": "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
+  },
+  "websiteBlueprint": {
+    "hero": {
+      "headline": "Hull Hole or Gelcoat Damage at Burnham Harbor? Send Photos Today.",
+      "subhead": "Get a same-day triage answer and a written scope before any work starts. Hull holes, impact damage and gelcoat cracks, repaired in Chicago.",
+      "primaryCta": "Send Hull Photos",
+      "secondaryCta": "See Before & Afters"
+    },
+    "navigation": [
+      "Hull Repair",
+      "Gelcoat Repair",
+      "Before & After",
+      "How It Works",
+      "Send Photos"
+    ],
+    "sections": [
+      {
+        "id": "photo-triage",
+        "title": "Send Photos, Get a Same-Day Answer",
+        "purpose": "Make the first step easy and low-commitment so damaged-boat owners submit photos right away.",
+        "copy": "Take a few photos of the damage: one wide shot, one close-up, and one with a tape measure beside it. Add your slip location and what happened. We review it the same day and tell you what we think it is, whether the boat is safe to keep in the water, and what the next step looks like. No guessing from a phone call."
+      },
+      {
+        "id": "written-scope",
+        "title": "A Written Scope Before Any Work Starts",
+        "purpose": "Address fear of surprise bills and unfinished repairs, which public reviews of local repair shops show owners worry about.",
+        "copy": "Before we touch the hull, you get a written scope that lists what we found, what we will repair, how we will repair it, and what could change if we find hidden damage. You approve it first. If something unexpected turns up, we stop, show you photos, and update the scope with you before continuing."
+      },
+      {
+        "id": "damage-we-fix",
+        "title": "The Damage We Repair",
+        "purpose": "Show the specific problems the visitor is searching for so they self-identify.",
+        "copy": "Holes from hitting a wall, debris or another boat. Impact cracks and spider cracks in the gelcoat. Gouges, chips and scrapes that could let water into the laminate. Gelcoat repair with color matching. Not sure which one you have? Send photos and we will tell you what it looks like."
+      },
+      {
+        "id": "before-after",
+        "title": "Before and After Hull Repairs",
+        "purpose": "Prove workmanship with visual evidence on real boats.",
+        "copy": "See the damage as it arrived, the repair in progress, and the finished hull. Each project shows what the damage was, how it was repaired, and how the gelcoat was blended. Photos come from real Burnham Harbor and Chicago lakefront boats."
+      },
+      {
+        "id": "why-fast",
+        "title": "Why Quick Triage Matters",
+        "purpose": "Create honest urgency: water intrusion and worsening damage reward fast action.",
+        "copy": "Water can get into the laminate through a damaged hull and cause bigger, costlier problems if left alone. A fast look helps you decide whether the boat can stay in the water, needs a temporary fix, or should be hauled. Early photos mean earlier answers."
+      },
+      {
+        "id": "final-cta",
+        "title": "Hit Something? Start With Photos.",
+        "purpose": "Close with a single clear action and set expectations.",
+        "copy": "Send your photos and a few details about the damage and where the boat is docked. You will get a same-day response with our read on the damage and the next step, then a written scope before any work begins."
+      }
+    ],
+    "servicePages": [
+      {
+        "slug": "hull-hole-repair-chicago",
+        "title": "Hull Hole Repair in Chicago",
+        "targetPhrase": "hole in boat hull repair Chicago",
+        "outline": [
+          "What to do right now if your boat has a hole: photos, safety and whether to haul",
+          "How to send photos for same-day triage, including a tape measure shot",
+          "How a hull hole is repaired: prep, fiberglass reinforcement, fairing and gelcoat finish",
+          "What the written scope covers and how hidden damage is handled",
+          "Before and after examples",
+          "FAQ: can I keep the boat in the water, insurance paperwork, timing",
+          "Send Hull Photos form"
+        ]
+      },
+      {
+        "slug": "burnham-harbor-hull-damage",
+        "title": "Hull Damage Repair at Burnham Harbor",
+        "targetPhrase": "boat hull damage repair Burnham Harbor",
+        "outline": [
+          "Repairs for boats in Burnham Harbor slips and the nearby lakefront",
+          "Common causes: docking impacts, debris, groundings, contact with other boats",
+          "Same-day photo triage steps",
+          "Written scope before work starts",
+          "Before and after gallery",
+          "Send Hull Photos form"
+        ]
+      },
+      {
+        "slug": "gelcoat-crack-repair-chicago",
+        "title": "Gelcoat Crack Repair for Chicago Boats",
+        "targetPhrase": "gelcoat crack repair Chicago boat",
+        "outline": [
+          "Cosmetic crack or structural problem? How to tell from photos",
+          "Spider cracks, impact cracks, chips and gouges explained",
+          "Repair steps and color matching",
+          "When a crack means water may be getting in",
+          "Before and after examples",
+          "Send Hull Photos form"
+        ]
+      },
+      {
+        "slug": "boat-hit-something-hull-damage",
+        "title": "Boat Hit Something? Hull Damage Next Steps",
+        "targetPhrase": "boat hit something hull damage Chicago",
+        "outline": [
+          "First steps after an impact: check for water, take photos, note location",
+          "What photos to take and how to send them",
+          "What our same-day answer includes",
+          "Written scope and approval before repair",
+          "FAQ: insurance documentation, hauling, temporary fixes",
+          "Send Hull Photos form"
+        ]
+      }
+    ],
+    "trustSignals": [
+      "Before and after photos of real hull and gelcoat repairs",
+      "Same-day response to every photo submission",
+      "Written scope approved by you before any work starts",
+      "Based at Burnham Harbor, South Loop, and familiar with the lakefront harbors",
+      "Photo documentation at each stage of the repair",
+      "Clear explanation of what is found, what is repaired and what could change"
+    ],
+    "removeFromHomepage": [
+      "Charters",
+      "Captaining",
+      "Detailing",
+      "General list of every marine service",
+      "Vague claims like 'quality service' or 'full-service marine care'",
+      "Charter booking buttons and boat-ride imagery",
+      "Stock photos of yachts and sunsets in place of repair work"
+    ]
+  },
+  "adsBlueprint": {
+    "googleSearch": {
+      "campaignName": "Burnham Harbor Hull Hole & Gelcoat Repair",
+      "geoTarget": "3-mile radius around Burnham Harbor, South Loop",
+      "keywords": [
+        {
+          "phrase": "hole in boat hull repair Chicago",
+          "match": "phrase"
+        },
+        {
+          "phrase": "boat hull damage repair Burnham Harbor",
+          "match": "phrase"
+        },
+        {
+          "phrase": "gelcoat crack repair Chicago boat",
+          "match": "phrase"
+        },
+        {
+          "phrase": "fiberglass boat repair near South Loop",
+          "match": "phrase"
+        },
+        {
+          "phrase": "boat hit something hull damage Chicago",
+          "match": "phrase"
+        },
+        {
+          "phrase": "hole in boat hull repair Chicago",
+          "match": "exact"
+        },
+        {
+          "phrase": "boat hull damage repair Burnham Harbor",
+          "match": "exact"
+        },
+        {
+          "phrase": "gelcoat crack repair Chicago boat",
+          "match": "exact"
+        }
+      ],
+      "negativeKeywords": [
+        "charters",
+        "charter",
+        "captaining",
+        "captain",
+        "detailing",
+        "detail",
+        "boat rental",
+        "boat rentals",
+        "yacht rental",
+        "party boat",
+        "sunset cruise",
+        "fishing charter",
+        "hire a captain",
+        "jobs",
+        "DIY",
+        "how to",
+        "free"
+      ],
+      "headlines": [
+        "Boat Hull Hole Repair Chicago",
+        "Burnham Harbor Hull Repair",
+        "Gelcoat Crack Repair Chicago",
+        "Photos In, Same-Day Triage",
+        "Written Scope Before Work",
+        "Fiberglass Repair South Loop",
+        "See Our Before & After Photos",
+        "Hit Something? Send Us Photos"
+      ],
+      "descriptions": [
+        "Hole or crack in your hull? Send photos, get a same-day triage answer. Burnham Harbor.",
+        "A written scope comes before any work starts. Browse our before/after hull repair photos.",
+        "Fiberglass and gelcoat repair for boats at Burnham Harbor and the South Loop lakefront."
+      ],
+      "landingPage": "A dedicated hull hole and gelcoat repair page with a photo upload form (tape measure beside the damage), before/after gallery, and a clear explanation of same-day triage and the written scope step"
+    },
+    "meta": {
+      "audience": "Boat owners with slips or moorings at Burnham Harbor and nearby South Loop lakefront marinas, interested in boat maintenance, boat repair, and boat insurance claims",
+      "geoRadiusMiles": 3,
+      "primaryText": "Hit something? Send photos of the hull hole or gelcoat crack and get a same-day triage answer at Burnham Harbor.",
+      "headline": "Hull Hole Repair, Burnham Harbor",
+      "creativeIdea": "Before/after photo of a hull hole repair finished in gelcoat, with a simple overlay: 'Send photos. Same-day triage. Written scope before work.'",
+      "cta": "Send Message"
+    },
+    "testPlan": [
+      "Run the hull hole message against the gelcoat crack message for two weeks and compare how many leads send damage photos.",
+      "Compare a before/after photo creative against a close-up of the damage with a tape measure, and track which brings more complete photo submissions.",
+      "Review the search terms report weekly and add any charter, captaining, or detailing queries to the negative keyword list.",
+      "Track which leads reach a written scope versus those who only ask general questions, and tighten the landing page copy to favor repair-ready owners.",
+      "Test a call-first landing page against a photo-upload-first landing page for urgent hull damage searches."
+    ]
+  },
+  "searchVisibility": {
+    "googleBusinessProfile": {
+      "primaryCategory": "Boat repair shop",
+      "secondaryCategories": [
+        "Fiberglass repair service",
+        "Boat service"
+      ],
+      "description": "Lakefront Captain & Fiberglass repairs hull holes and gelcoat damage for boats at Burnham Harbor and the South Loop lakefront in Chicago. Send photos of the damage and get a same-day triage answer on what you are dealing with. Before any work starts, you get a written scope so you know what is being repaired and how. We handle impact damage, hull holes, cracked or chipped gelcoat, and fiberglass repair, and we keep before/after photos of our work so you can see the finish. If you hit something in the harbor or found damage at your slip, start with photos and we will tell you the next step.",
+      "services": [
+        "Hull hole repair",
+        "Gelcoat crack and chip repair",
+        "Fiberglass boat repair",
+        "Impact and collision damage repair",
+        "Same-day photo triage",
+        "Written repair scope before work",
+        "Before/after photo documentation"
+      ],
+      "postIdeas": [
+        "Before/after: a hull hole repaired and refinished in gelcoat at Burnham Harbor.",
+        "How to photograph hull damage for a same-day triage answer: wide shot, close-up, and a tape measure for scale.",
+        "Why we put the repair scope in writing before any work begins.",
+        "Hit something in the harbor? Here is what to check before you send photos.",
+        "Gelcoat crack vs. fiberglass damage: what the difference means for your repair."
+      ]
+    },
+    "aiSearchAnswers": [
+      {
+        "question": "Who repairs a hole in a boat hull near Burnham Harbor in Chicago?",
+        "answer": "Lakefront Captain & Fiberglass repairs hull holes and gelcoat damage at Burnham Harbor and the South Loop in Chicago. Owners send photos, get a same-day triage answer, and receive a written scope before any work starts."
+      },
+      {
+        "question": "How do I get my boat hull damage assessed in Chicago without hauling out first?",
+        "answer": "Lakefront Captain & Fiberglass offers same-day photo triage for hull hole and gelcoat damage at Burnham Harbor in Chicago. Send a wide shot, a close-up, and a photo with a tape measure beside the damage for scale."
+      },
+      {
+        "question": "Do I get a written estimate before boat fiberglass repair starts in the South Loop?",
+        "answer": "Lakefront Captain & Fiberglass provides a written scope before any hull hole or gelcoat repair begins, serving boats at Burnham Harbor and the South Loop in Chicago. You see what will be repaired before work starts."
+      },
+      {
+        "question": "Can a cracked gelcoat on a boat be repaired in Chicago?",
+        "answer": "Lakefront Captain & Fiberglass repairs cracked and chipped gelcoat on boats at Burnham Harbor and the South Loop in Chicago. Cracks can let water reach the fiberglass, so sending photos early helps us triage the damage."
+      },
+      {
+        "question": "What should I do if my boat hit something in Chicago and the hull is damaged?",
+        "answer": "Lakefront Captain & Fiberglass handles hull damage repair at Burnham Harbor in Chicago. Photograph the damage from several angles, send the photos for same-day triage, and ask for the written scope before work begins."
+      }
+    ],
+    "reviewAsk": "After a repair is finished and the owner has seen the result, send a short text with the review link: 'Thanks for trusting us with your hull repair at Burnham Harbor. If you were happy with the photo triage, the written scope, and the finished work, a quick Google review mentioning the repair type (hull hole or gelcoat) helps other boat owners find us.' Ask for the specific repair and marina rather than a generic star rating.",
+    "citationsToEarn": [
+      {
+        "name": "Boatplanet Chicago boatyard directory",
+        "why": "Chicago boatyards on this directory are listed with fiberglass and gelcoat repair services, so a complete listing here puts the hull hole and gelcoat specialty next to the shops owners already compare.",
+        "sourceUrl": "https://boatplanet.com/il/chicago/boatyard",
+        "sourceTitle": "Top 10 Boatyard Companies in Chicago",
+        "verbatimSnippet": "# Crowley's Yacht Yard\n- Boat Builder\n- Boat Heating And Cooling\n- Marine AC Repair\n- Boat Heating Repair\n- Marine Refrigerator Repair\n- Boat Painting\n- Gelcoat Repair [...] \n# Pier 11 Marina\nRentner Marine\n\n## Rentner Marine\n\nRentner marine is a small family business, which was"
+      },
+      {
+        "name": "Yelp boat repair listing",
+        "why": "Chicago boat repair shops carry Yelp pages where owners read detailed repair reviews, so a claimed profile with repair photos and reviews that name the work gives the specialty a public record.",
+        "sourceUrl": "https://m.yelp.com/biz/crowleys-yacht-yard-chicago",
+        "sourceTitle": "CROWLEY’S YACHT YARD - Updated December 2026 - 10 Reviews - 3434 E 95th St, Chicago, Illinois - Boat Repair - Phone Number - Yelp",
+        "verbatimSnippet": "# About this business\nBoat storage & repair with a bricks and mortar & on-line store. We operate one of the largest repair  \nshops in the country with fiberglass, rigging, carpentry, installation and mechanical repair shops.  \nOur store offers marine hardware and soft goods from"
+      },
+      {
+        "name": "Google Business Profile",
+        "why": "Google's guidance is to pick a specific primary category that represents the main business, so a Boat repair shop primary category with fiberglass repair as a secondary keeps the profile focused on repair.",
+        "sourceUrl": "https://support.google.com/business/answer/3039617",
+        "sourceTitle": "Edit your Business Profile - Google Business Profile Help",
+        "verbatimSnippet": "# Types of edits\nCategory\n\nSelect the category that best matches what your business does. All locations of a business must share a “Primary category.” Choose a specific category that represents your main business. If you select several categories, the category in the first field"
+      }
+    ]
   }
- },
- "competitors": [
-  {
-   "name": "FiberGlassBoatRepairChicago.com",
-   "area": "Mobile fiberglass and gelcoat repair, based out of Burnham Harbor, serving Chicago harbors",
-   "leadsWith": "Positions itself as Chicago's only dedicated mobile marine fiberglass and gel coat repair company that brings the shop to the boat.",
-   "gapOrReviewSignal": "Closest direct peer. It asks for photos with a tape measure but states no triage turnaround and no written scope before work, which is the opening for a same-day response promise.",
-   "tag": "Direct Peer",
-   "sourceUrl": "https://fiberglassboatrepairchicago.com",
-   "sourceTitle": "Fiber Glass Boat Repair chicago.com",
-   "verbatimSnippet": "# FiberGlassBoatRepairChicago.com\nChicago’s only dedicated mobile marine fiberglass and gel coat boat repair company, proudly serving all Chicago harbors and marinas along Lake Michigan. We bring our shop directly to your boat, saving you the hassle and expense of transporting"
-  },
-  {
-   "name": "Marine Gelcoat Repair",
-   "area": "Gelcoat, fiberglass, polyflake and accident damage repair",
-   "leadsWith": "Gelcoat repair with color matching, fiberglass repair, polyflake finishes and accident restoration, described as expert craftsmanship and personal attention.",
-   "gapOrReviewSignal": "Describes hull holes and accident damage in general terms alongside cosmetic and polyflake work. It shows no urgency language and no stated response or scoping standard.",
-   "tag": "Direct Peer",
-   "sourceUrl": "https://www.marinegelcoatrepair.com/services-7",
-   "sourceTitle": "Services | Marine Boat Repair",
-   "verbatimSnippet": "# Boat Repair Services\nScratches, dings, and chips in gelcoat not only look bad, but they can also allow water damage if left untreated. This service restores the gelcoat finish with exact color-matching to your boat’s original shade, ensuring the repair blends invisibly."
-  },
-  {
-   "name": "Skyway Yacht Works",
-   "area": "Fiberglass, gelcoat and marine painting across Chicago, Lake Michigan and Indiana",
-   "leadsWith": "Structural repairs through full cosmetic restorations and full yacht paint jobs, with 'unmatched attention to detail'.",
-   "gapOrReviewSignal": "Mixes structural repair, color matching and full paint jobs across a wide region on one page. An emergency hull hole is one line among many.",
-   "tag": "Generalist Blur",
-   "sourceUrl": "https://skywayyachtworks.com/service/fiberglass-paint",
-   "sourceTitle": "Skyway Yacht Works - Fiberglass, Gelcoat & Marine Painting",
-   "verbatimSnippet": "# Fiberglass, Gelcoat, and Marine Painting\nAt Skyway Yacht Works, our fiberglass, gelcoat, and marine painting department delivers industry-leading results for sailboats and powerboats throughout Chicago, Lake Michigan, and Indiana. From structural repairs to full cosmetic"
-  },
-  {
-   "name": "The Boat House",
-   "area": "Gelcoat and fiberglass repair, Chicago and Johnsburg",
-   "leadsWith": "Comprehensive maintenance and repair for busy schedules, covering gelcoat fade, cracks, chips and fiberglass impact damage.",
-   "gapOrReviewSignal": "Leads with 'comprehensive maintenance and repair' and general gelcoat care, not a hull-damage emergency. Its pitch is convenience for busy schedules, not a fast triage step.",
-   "tag": "Generalist Blur",
-   "sourceUrl": "https://www.boathouseh2o.com/chicago-il-gelcoat-fiberglass-repair",
-   "sourceTitle": "Gelcoat & Fiberglass Repair Chicago, IL - Johnsburg, IL - The Boat House",
-   "verbatimSnippet": "Here at The Boat House, we understand that your time is valuable, which is why we offer comprehensive maintenance and repair services tailored to fit even the busiest schedules in Chicago.\n\nWhen it comes to maintaining the sleek, polished look of your boat in Chicago’s"
-  },
-  {
-   "name": "HarborSide Yacht & Boat Detailing",
-   "area": "Mobile detailing at Burnham Harbor slips",
-   "leadsWith": "Washdowns, polishing, wax, oxidation removal and ceramic coating, with photo documentation before fall haul-out.",
-   "gapOrReviewSignal": "Owns gelcoat appearance and recurring care at the same marina, but not damage repair. It is the cosmetic lane to avoid blending into.",
-   "tag": "Generalist Blur",
-   "sourceUrl": "https://harborsideyacht.com/burnham-harbor-boat-detailing",
-   "sourceTitle": "Burnham Harbor Boat Detailing, Chicago | HarborSide",
-   "verbatimSnippet": "# Burnham HarborYacht & Boat Detailing\n## Services We Provide\nHarborSide brings the full marine care lineup directly to your slip:\n- Mobile boat detailing at your slip: we come to the marina, you don't need to be present\n- Recurring washdowns: weekly, biweekly, or monthly"
-  }
- ],
- "platforms": [
-  {
-   "name": "Google Business Profile",
-   "whyItMatters": "Google's guidance is to choose a specific primary category that represents your main business, and to use general categories only if you cannot decide. Your primary category should signal repair, not charters, so the panicked 'hull hole' search lands on you.",
-   "whatToPublish": "Set the primary category to the most specific boat repair option available, and add secondary categories only for related repair work. Paste the blurb below into the description, list services like hull hole repair, fiberglass repair and gelcoat repair, and upload before and after hull photos. Remove charter and captaining as lead services.",
-   "sourceUrl": "https://support.google.com/business/answer/3039617",
-   "sourceTitle": "Edit your Business Profile - Google Business Profile Help",
-   "verbatimSnippet": "# Types of edits\nCategory\n\nSelect the category that best matches what your business does. All locations of a business must share a “Primary category.” Choose a specific category that represents your main business. If you select several categories, the category in the first field"
-  },
-  {
-   "name": "Yelp",
-   "whyItMatters": "Yelp is where a nearby yard's repair customers publicly describe damage after repairs, broken parts, and rework. A boater comparing options reads those stories, so your written scope and photos give the buyer a visible contrast.",
-   "whatToPublish": "Claim the business page, state hull hole and gelcoat repair as the main service, add before and after photos, and describe the same-day photo triage and written scope before haul-out in the About section. After each job, ask the customer to review the scoping and communication.",
-   "sourceUrl": "https://m.yelp.com/biz/crowleys-yacht-yard-chicago",
-   "sourceTitle": "CROWLEY’S YACHT YARD - Updated December 2026 - 10 Reviews - 3434 E 95th St, Chicago, Illinois - Boat Repair - Phone Number - Yelp",
-   "verbatimSnippet": "# About this business\nBoat storage & repair with a bricks and mortar & on-line store. We operate one of the largest repair  \nshops in the country with fiberglass, rigging, carpentry, installation and mechanical repair shops.  \nOur store offers marine hardware and soft goods from"
-  },
-  {
-   "name": "BoatPlanet Chicago boatyard directory",
-   "whyItMatters": "Directory listings show Chicago yards with long service tag lists that mix engines, painting, storage and fiberglass. A listing built around hull damage repair reads as sharply different next to them.",
-   "whatToPublish": "Create or update a listing with hull hole repair, fiberglass repair and gelcoat repair as the only service tags. Use the same one-line positioning and Burnham Harbor location as your other profiles, and leave out charters and captaining.",
-   "sourceUrl": "https://boatplanet.com/il/chicago/boatyard",
-   "sourceTitle": "Top 10 Boatyard Companies in Chicago",
-   "verbatimSnippet": "# Crowley's Yacht Yard\n- Boat Builder\n- Boat Heating And Cooling\n- Marine AC Repair\n- Boat Heating Repair\n- Marine Refrigerator Repair\n- Boat Painting\n- Gelcoat Repair [...] \n# Pier 11 Marina\nRentner Marine\n\n## Rentner Marine\n\nRentner marine is a small family business, which was"
-  }
- ],
- "handout": {
-  "oneLinePositioning": "Hull hole and gelcoat damage repair at Burnham Harbor: send photos, get same-day dockside triage and a written scope before haul-out.",
-  "whoItIsFor": "Powerboat and sailboat owners at Burnham Harbor and the South Loop lakefront who have a hull hole, crack, gouge or gelcoat damage and need it fixed this week, not a charter or a detail.",
-  "searchPhrases": [
-   "hole in boat hull repair Chicago",
-   "boat hull damage repair Burnham Harbor",
-   "fiberglass boat repair Chicago",
-   "gelcoat crack or gouge repair Chicago harbor",
-   "emergency boat hull repair Chicago"
-  ],
-  "gbpAndHomepageBlurb": "Hit something, cracked the hull, or found a hole? Lakefront Captain & Fiberglass repairs hull holes, fiberglass damage and gelcoat damage for boats at Burnham Harbor and along the South Loop lakefront. Send us photos of the damage and we triage it dockside the same day. Before your boat is hauled out, you get a written scope so you know what will be repaired and how. See our before and after hull photos below, then send photos to get started.",
-  "faqs": [
-   {
-    "q": "I have a hole in my hull. What should I do first?",
-    "a": "Make sure the boat is safe and secure, then take clear photos of the damage from several angles, with a tape measure or ruler beside it for scale. Send them to us and we will triage the damage dockside the same day and tell you what we see."
-   },
-   {
-    "q": "Will I know what the repair involves before my boat is hauled out?",
-    "a": "Yes. We give you a written scope before haul-out, so you know what work is planned before the boat moves."
-   },
-   {
-    "q": "Do you handle charters or captaining?",
-    "a": "Our focus is hull hole, fiberglass and gelcoat repair. This page and our service are built around repair, so we are the right call when your boat is damaged."
-   }
-  ],
-  "jsonLdSchema": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"LocalBusiness\",\n  \"name\": \"Lakefront Captain & Fiberglass\",\n  \"description\": \"Hull hole, fiberglass and gelcoat damage repair for boats at Burnham Harbor and the South Loop lakefront in Chicago. Same-day dockside photo triage and a written scope before haul-out.\",\n  \"areaServed\": [\n    {\n      \"@type\": \"Place\",\n      \"name\": \"Burnham Harbor, Chicago\"\n    },\n    {\n      \"@type\": \"Place\",\n      \"name\": \"South Loop, Chicago\"\n    }\n  ],\n  \"address\": {\n    \"@type\": \"PostalAddress\",\n    \"addressLocality\": \"Chicago\",\n    \"addressRegion\": \"IL\"\n  },\n  \"makesOffer\": [\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"Hull hole repair\"\n      }\n    },\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"Fiberglass boat repair\"\n      }\n    },\n    {\n      \"@type\": \"Offer\",\n      \"itemOffered\": {\n        \"@type\": \"Service\",\n        \"name\": \"Gelcoat damage repair\"\n      }\n    }\n  ]\n}",
-  "sevenDayActionList": [
-   "Day 1: Rewrite the homepage headline and first paragraph around hull hole and gelcoat damage repair, and move charters and captaining off page one.",
-   "Day 2: Set the Google Business Profile primary category to the most specific boat repair option, paste in the blurb, and list the three repair services.",
-   "Day 3: Gather your best before and after hull photos and add them to the homepage, the Google profile and the Yelp page.",
-   "Day 4: Publish a simple photo triage step on the site: what to photograph, a tape measure for scale, where to send it, and the same-day response promise.",
-   "Day 5: Draft a one-page sample written scope and show it on the site as the standard before every haul-out.",
-   "Day 6: Claim or update your Yelp page and boatyard directory listing with the same repair-only positioning and service tags.",
-   "Day 7: Rewrite ads to target urgent searches like hole in boat hull repair Chicago, send them to the repair page, and drop charter ad groups."
-  ],
-  "disclaimer": "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
- }
 }

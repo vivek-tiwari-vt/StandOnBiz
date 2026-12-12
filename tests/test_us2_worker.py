@@ -10,12 +10,11 @@ from backend import app as appmod
 
 BOAT_INTAKE = {
     "businessName": "Lakefront Captain & Fiberglass",
-    "websiteUrl": None,
-    "location": {"area": "Burnham Harbor, South Loop", "zip": "60605"},
-    "radiusMiles": 3,
     "trade": "Marine services / boat repair",
-    "services": ["Captaining", "Charters", "Fiberglass repair"],
-    "specialty": "Fixing hull holes and gelcoat",
+    "chicagoArea": "Burnham Harbor, South Loop",
+    "currentOffer": "Captaining, charters, and fiberglass",
+    "pain": "Ads for charters bring low-margin tire-kickers; repair calls are the profitable ones",
+    "suspectedSpecialty": "Fixing hull holes and gelcoat",
 }
 
 

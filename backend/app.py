@@ -4,9 +4,7 @@ import os
 import re
 import time
 import uuid
-from collections import Counter
 from pathlib import Path
-from typing import Annotated
 from urllib.parse import urlparse
 
 import anthropic
@@ -15,7 +13,7 @@ from anthropic import Anthropic
 from dotenv import find_dotenv, load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, StringConstraints as SC, ValidationError, field_validator
+from pydantic import BaseModel
 from tavily import TavilyClient
 
 load_dotenv(find_dotenv(usecwd=True))
@@ -25,7 +23,6 @@ if not os.getenv("TAVILY_API_KEY"):
 MODEL = "claude-sonnet-5-5"
 DISCLAIMER = "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
 STAGES = ["scanning_competitors", "mining_reviews", "finding_platforms"]
-CTAS = ["Send Message", "Call Now", "Learn More", "Get Quote"]
 
 app = FastAPI()
 tav = TavilyClient()
@@ -66,80 +63,37 @@ def explain(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-def S(lo: int, hi: int):
-    return Annotated[str, SC(strip_whitespace=True, min_length=lo, max_length=hi)]
-
-
-class Location(BaseModel):
-    area: S(2, 80)
-    zip: Annotated[str, SC(pattern=r"^\d{5}$")] | None = None
-
-
-class IntakeV2(BaseModel):
-    businessName: S(1, 80)
-    websiteUrl: Annotated[str, SC(strip_whitespace=True, max_length=200, pattern=r"^https?://\S+$")] | None = None
-    location: Location
-    radiusMiles: int = Field(ge=1, le=3)
-    trade: S(2, 60)
-    services: list[S(2, 60)] = Field(min_length=1, max_length=12)
-    specialty: S(2, 120)
-
-    @field_validator("services")
-    @classmethod
-    def dedupe(cls, v: list[str]) -> list[str]:
-        seen: dict[str, str] = {}
-        for x in v:
-            seen.setdefault(x.lower(), x)
-        return list(seen.values())
+class NewSession(BaseModel):
+    businessName: str
+    trade: str
+    chicagoArea: str
+    currentOffer: str
+    pain: str
+    suspectedSpecialty: str
 
 
 class Complete(BaseModel):
-    answers: dict[str, Annotated[str, SC(max_length=500)]]
-
-    @field_validator("answers")
-    @classmethod
-    def need_both(cls, v: dict[str, str]) -> dict[str, str]:
-        if not {"q1", "q2"} <= v.keys():
-            raise ValueError("answers must include q1 and q2")
-        return v
+    answers: dict[str, str]
 
 
-PRESETS = [
-    {"id": "boat", "label": "Chicago boat generalist → hull holes & gelcoat",
-     "intake": {"businessName": "Lakefront Captain & Fiberglass", "websiteUrl": None,
-                "location": {"area": "Burnham Harbor, South Loop, Chicago", "zip": "60605"}, "radiusMiles": 3,
-                "trade": "Boat repair and marine services",
-                "services": ["Captaining", "Charters", "Fiberglass repair", "Gelcoat repair", "Detailing"],
-                "specialty": "Fixing hull holes and gelcoat damage"}},
-    {"id": "dental", "label": "Lincoln Park dentist → TMJ / jaw pain",
-     "intake": {"businessName": "Lincoln Park Family Dental", "websiteUrl": None,
-                "location": {"area": "Lincoln Park, Chicago", "zip": "60614"}, "radiusMiles": 2,
-                "trade": "General dentistry",
-                "services": ["Cleanings", "Fillings", "Whitening", "Crowns", "TMJ treatment"],
-                "specialty": "TMJ and jaw pain relief"}},
-]
-
-
-@app.get("/api/presets")
-async def presets():
-    return PRESETS
-
-
-def words(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in {"and", "the", "for"}}
-
-
-def make_questions(s: IntakeV2) -> list[dict]:
-    kind = lane(f"{s.trade} {s.specialty}")
-    q1 = ("Which of your services will you stop leading with on your homepage and ads?",
-          [x for x in s.services if not words(x) & words(s.specialty)])
+def make_questions(s: NewSession) -> list[dict]:
+    kind = lane(f"{s.trade} {s.suspectedSpecialty}")
     if kind == "boat":
+        q1 = ("Which broad services should stop leading your page one (charters, captaining, general work), "
+              "and is your specialty emergency/same-week work or scheduled?",
+              ["Drop charters and captaining from page one", "Emergency / same-week repair only", "Scheduled seasonal work too"])
         q2 = ("What proof can you show that a nearby shop can't?",
               ["Before/after hull photos", "Same-day dockside photo triage", "Written scope before haul-out", "Years / licenses / insurance"])
     elif kind == "dental":
+        q1 = ("Which broad services should stop leading your page one (cleanings, whitening), "
+              "and is your specialty urgent same-week care or scheduled?",
+              ["Drop whitening and cleaning ads", "Same-week pain appointments", "Scheduled consults only"])
         q2 = ("What proof can you show that a chain office can't?",
               ["Before/after case results", "45-minute root-cause consult", "Upfront flat-rate pricing", "Years / credentials / training"])
     else:
+        q1 = (f"Which broad services should stop leading your page one, and is your specialty ({s.suspectedSpecialty}) "
+              "emergency/same-week work or scheduled?",
+              ["Drop the generic services", "Emergency / same-week only", "Scheduled work too"])
         q2 = ("What proof can you show that nearby competitors can't?",
               ["Before/after photos", "Same-day triage", "Upfront flat-rate scope", "Years / licenses / insurance"])
     return [{"id": "q1", "text": q1[0], "chips": q1[1]}, {"id": "q2", "text": q2[0], "chips": q2[1]}]
@@ -178,8 +132,8 @@ def chicago_platform(r: dict) -> bool:
 
 
 async def worker(s: dict) -> None:
-    b = s["intake"]
-    specialty, trade, area, zip_ = b["specialty"], b["trade"], b["location"]["area"], b["location"]["zip"] or ""
+    b = s["business"]
+    specialty, trade, area = b["suspectedSpecialty"], b["trade"], b["chicagoArea"]
     review_sites, platform_sites = SITES[lane(f"{trade} {specialty}")]
     done, total = 0, 4
 
@@ -193,7 +147,7 @@ async def worker(s: dict) -> None:
         if kind == "competitor":
             items = [r for r in items if is_competitor(r)]
         if kind == "review" and len({domain(r["url"]) for r in items}) < 2:
-            items += await search(f"{specialty} {trade} {area} reviews complaints")
+            items += await search(f"{specialty} {trade} Chicago reviews complaints")
         if kind == "platform":
             items = [r for r in items if chicago_platform(r)]
         seen_urls = {item["sourceUrl"] for item in s["liveTicker"]}
@@ -208,10 +162,9 @@ async def worker(s: dict) -> None:
                 gbp_hits += 1
             seen_urls.add(r["url"])
             fresh.append(r)
-            s["liveTicker"].append({"label": r.get("title") or r["url"], "sourceUrl": r["url"], "kind": kind, "domain": domain(r["url"])})
+            s["liveTicker"].append({"label": r.get("title") or r["url"], "sourceUrl": r["url"], "kind": kind})
         items = fresh
         s["evidenceCount"] = len(s["liveTicker"])
-        s["evidenceByKind"] = dict(Counter(x["kind"] for x in s["liveTicker"]))
         done += 1
         s["workerStage"] = STAGES[min(done, len(STAGES) - 1)]
         if kind == "competitor" and items:
@@ -219,8 +172,8 @@ async def worker(s: dict) -> None:
         return items
 
     plan = [
-        ("competitor", run("competitor", f"{specialty} {trade} near {area} {zip_}".strip(), max_results=8)),
-        ("review", run("review", f"{specialty} {area}", include_domains=review_sites)),
+        ("competitor", run("competitor", f"{specialty} {trade} near {area} Chicago", max_results=8)),
+        ("review", run("review", f"{specialty} Chicago", include_domains=review_sites)),
         ("platform", run("platform", f"{trade} {specialty} Chicago", include_domains=platform_sites)),
         ("platform", run("platform", "Google Business Profile choose primary business category", include_domains=["support.google.com"])),
     ]
@@ -236,7 +189,6 @@ async def worker(s: dict) -> None:
                                  "title": r.get("title") or r["url"], "content": r["content"]})
         s["evidence"] = evidence
         s["evidenceCount"] = len(evidence)
-        s["evidenceByKind"] = dict(Counter(e["kind"] for e in evidence))
         top = [e for e in evidence if e["kind"] == "competitor"][:3]
         if top:
             try:
@@ -252,10 +204,10 @@ async def worker(s: dict) -> None:
 
 
 @app.post("/api/sessions")
-async def create_session(body: IntakeV2):
+async def create_session(body: NewSession):
     sid = uuid.uuid4().hex[:12]
-    s = {"sessionId": sid, "intake": body.model_dump(), "workerStage": STAGES[0], "evidenceCount": 0, "evidenceByKind": {},
-         "liveTicker": [], "evidence": [], "report": None, "error": None, "sectionErrors": {}}
+    s = {"sessionId": sid, "business": body.model_dump(), "workerStage": STAGES[0], "evidenceCount": 0,
+         "liveTicker": [], "evidence": [], "report": None}
     SESSIONS[sid] = s
     s["task"] = asyncio.create_task(worker(s))
     return {"sessionId": sid, "workerStage": s["workerStage"], "questions": make_questions(body)}
@@ -270,9 +222,11 @@ def get_session(sid: str) -> dict:
 @app.get("/api/sessions/{sid}")
 async def read_session(sid: str):
     s = get_session(sid)
-    out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "evidenceByKind", "liveTicker", "evidence", "report", "error", "sectionErrors")}
-    if "dynamicQ2Hint" in s:
-        out["dynamicQ2Hint"] = s["dynamicQ2Hint"]
+    out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "liveTicker", "evidence")}
+    for k in ("dynamicQ2Hint", "error"):
+        if k in s:
+            out[k] = s[k]
+    out["report"], out["sectionErrors"] = s["report"], s.get("sectionErrors", {})
     return out
 
 
@@ -328,6 +282,8 @@ def cite(items: list[dict], evidence: list[dict], kinds: set[str]) -> list[dict]
     return out
 
 
+CTAS = ["Send Message", "Call Now", "Learn More", "Get Quote"]
+
 WEBSITE_TOOL = {
     "name": "submit_website_blueprint",
     "description": "Submit the best-case homepage blueprint.",
@@ -361,6 +317,10 @@ ADS_TOOL = {
 COPY_RULES = ("Copy rules: advice rests on what nearby competitors, public reviews and trade directories show; never write "
               "'based on other clients' experience'. No prices, dollar budgets, ranking promises or invented statistics. "
               "Never mention evidence ids and never write URLs. Copy speaks to the specialty only and never lists the stop-leading-with services as offers.")
+
+
+def words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 2 and w not in {"and", "the", "for"}}
 
 
 def clip(text: str, n: int) -> str:
@@ -402,23 +362,29 @@ def jsonld_ok(text: object) -> bool:
         return False
 
 
-def fallback_jsonld(intake: dict) -> str:
-    ld = {"@context": "https://schema.org", "@type": "LocalBusiness", "name": intake["businessName"],
-          "description": intake["specialty"], "areaServed": intake["location"]["area"]}
-    if intake["location"]["zip"]:
-        ld["address"] = {"@type": "PostalAddress", "postalCode": intake["location"]["zip"]}
-    if intake["websiteUrl"]:
-        ld["url"] = intake["websiteUrl"]
+def area_zip(biz: dict) -> tuple[str, str]:  # works for the v1 intake (chicagoArea) and the v2 one (location)
+    loc = biz.get("location") or {}
+    return loc.get("area") or biz.get("chicagoArea") or "Chicago", loc.get("zip") or ""
+
+
+def fallback_jsonld(biz: dict) -> str:
+    area, zip_ = area_zip(biz)
+    ld = {"@context": "https://schema.org", "@type": "LocalBusiness", "name": biz.get("businessName", ""),
+          "description": biz.get("specialty") or biz.get("suspectedSpecialty", ""), "areaServed": area}
+    if zip_:
+        ld["address"] = {"@type": "PostalAddress", "postalCode": zip_}
+    if biz.get("websiteUrl"):
+        ld["url"] = biz["websiteUrl"]
     return json.dumps(ld, indent=2)
 
 
 def lane_report(s: dict, answers: dict) -> dict:
     prompt = (f"You are a Chicago local-business positioning strategist.\n\n{WEDGE}\n\n"
-              f"BUSINESS INTAKE:\n{json.dumps(s['intake'], indent=1)}\n\nOWNER ANSWERS (q1 = services they will stop leading with, q2 = proof they can show):\n{json.dumps(answers, indent=1)}\n\n"
+              f"BUSINESS INPUTS:\n{json.dumps(s['business'], indent=1)}\n\nOWNER ANSWERS (q1 = services they will stop leading with, q2 = proof they can show):\n{json.dumps(answers, indent=1)}\n\n"
               f"LIVE WEB EVIDENCE (cite only by evidenceId):\n{evidence_block(s)}\n\n"
               "Respond only by calling the submit_report tool. 3-6 competitors and 3-5 platforms, each citing the evidenceId "
               "of the evidence item that supports it; competitors may cite only (competitor) or (review) evidence, platforms only (platform) evidence; competitors must be real nearby businesses named in the evidence. "
-              "stopLeadingWith lists the services from the owner's q1 answer, spelled as in their intake services. "
+              "stopLeadingWith lists the services from the owner's q1 answer, phrased as short service names. "
               f"Do not invent URLs, prices or statistics. {COPY_RULES} The handout must be ready to paste into a Google Business Profile and homepage.")
     rep = call(REPORT_TOOL, prompt, "call A (lane)")
     if "handout" not in rep:
@@ -426,7 +392,7 @@ def lane_report(s: dict, answers: dict) -> dict:
     rep["competitors"] = cite(rep.get("competitors", []), s["evidence"], {"competitor", "review"})
     rep["platforms"] = cite(rep.get("platforms", []), s["evidence"], {"platform"})
     if not jsonld_ok(rep["handout"].get("jsonLdSchema")):
-        rep["handout"]["jsonLdSchema"] = fallback_jsonld(s["intake"])
+        rep["handout"]["jsonLdSchema"] = fallback_jsonld(s["business"])
     rep["handout"]["disclaimer"] = DISCLAIMER
     return rep
 
@@ -443,16 +409,17 @@ def enforce_website(w: dict, phrases: list[str]) -> dict:
     return w
 
 
-def enforce_ads(a: dict, intake: dict, stop: list[str]) -> dict:
+def enforce_ads(a: dict, biz: dict, stop: list[str]) -> dict:
     g, m = a["googleSearch"], a["meta"]
     g["headlines"], g["descriptions"] = fit(g["headlines"], 30, 10), fit(g["descriptions"], 90, 4)
     g["keywords"] = [k for k in g["keywords"] if k.get("match") in ("phrase", "exact") and k.get("phrase")]
     have = {x.lower() for x in g["negativeKeywords"]}
     g["negativeKeywords"] += [x.lower() for x in stop if x.lower() not in have]
-    g["geoTarget"] = f"{intake['radiusMiles']}-mile radius around {intake['location']['zip'] or intake['location']['area']}"
+    radius, (area, zip_) = biz.get("radiusMiles", 3), area_zip(biz)
+    g["geoTarget"] = f"{radius}-mile radius around {zip_ or area}"
     m["primaryText"], m["headline"] = clip(m["primaryText"], 125), clip(m["headline"], 40)
     m["cta"] = m["cta"] if m["cta"] in CTAS else "Learn More"
-    m["geoRadiusMiles"] = intake["radiusMiles"]
+    m["geoRadiusMiles"] = radius
     return a
 
 
@@ -474,29 +441,14 @@ def _selfcheck() -> None:
     assert got[0]["sourceUrl"].startswith("https://")
     assert cite([{"name": "p", "evidenceId": "E1"}], ev, {"platform"}) == []
     assert lane("Marine services / boat repair") == "boat" and lane("General dentist") == "dental" and lane("plumber") == "generic"
-
-    good = PRESETS[0]["intake"]
-
-    def bad(**kw) -> bool:
-        try:
-            IntakeV2(**{**good, **kw})
-        except ValidationError:
-            return True
-        return False
-
-    assert not bad()
-    assert bad(radiusMiles=4) and bad(radiusMiles=0) and bad(services=[]) and bad(services=["x"]) and bad(services=["ab"] * 1 + ["cd%d" % i for i in range(12)])
-    assert bad(location={"area": "Loop", "zip": "6060"}) and bad(websiteUrl="ftp://x.com") and bad(businessName="  ")
-    assert IntakeV2(**{**good, "services": ["Detailing", "detailing ", "Charters"]}).services == ["Detailing", "Charters"]
-    try:
-        Complete(answers={"q1": "x"})
-        raise AssertionError("q2 should be required")
-    except ValidationError:
-        pass
-    assert [q["chips"] for q in make_questions(IntakeV2(**good))][0] == ["Captaining", "Charters", "Fiberglass repair", "Detailing"]
-    assert "TMJ treatment" not in make_questions(IntakeV2(**PRESETS[1]["intake"]))[0]["chips"]
-
-    intake = IntakeV2(**good).model_dump()
+    v1 = {"businessName": "Lakefront", "chicagoArea": "Burnham Harbor", "suspectedSpecialty": "hull holes"}
+    v2 = {"businessName": "Lakefront", "location": {"area": "Burnham Harbor", "zip": "60605"}, "radiusMiles": 2, "specialty": "hull holes"}
+    for biz, geo, rad in ((v1, "3-mile radius around Burnham Harbor", 3), (v2, "2-mile radius around 60605", 2)):
+        o = enforce_ads({"googleSearch": {"headlines": [], "descriptions": [], "keywords": [], "negativeKeywords": []},
+                         "meta": {"primaryText": "", "headline": "", "cta": "Call Now"}}, biz, [])
+        assert o["googleSearch"]["geoTarget"] == geo and o["meta"]["geoRadiusMiles"] == rad
+        assert json.loads(fallback_jsonld(biz))["areaServed"] == "Burnham Harbor"
+    intake = v2
     ads = {"googleSearch": {"headlines": ["x" * 30, "y" * 31] + ["h%d" % i for i in range(12)], "descriptions": ["d" * 90, "e" * 91],
                             "keywords": [{"phrase": "a", "match": "phrase"}, {"phrase": "b", "match": "broad"}],
                             "negativeKeywords": ["jobs", "charter"], "geoTarget": "x"},
@@ -505,8 +457,8 @@ def _selfcheck() -> None:
     g = out["googleSearch"]
     assert "y" * 31 not in g["headlines"] and len(g["headlines"]) == 10 and all(len(h) <= 30 for h in g["headlines"])
     assert g["descriptions"] == ["d" * 90] and [k["phrase"] for k in g["keywords"]] == ["a"]
-    assert g["negativeKeywords"] == ["jobs", "charter", "charters", "captaining"] and g["geoTarget"] == "3-mile radius around 60605"
-    assert out["meta"]["geoRadiusMiles"] == 3 and out["meta"]["cta"] == "Learn More" and len(out["meta"]["primaryText"]) <= 125
+    assert g["negativeKeywords"] == ["jobs", "charter", "charters", "captaining"] and g["geoTarget"] == "2-mile radius around 60605"
+    assert out["meta"]["geoRadiusMiles"] == 2 and out["meta"]["cta"] == "Learn More" and len(out["meta"]["primaryText"]) <= 125
 
     vis = {"googleBusinessProfile": {"description": "word " * 200}, "aiSearchAnswers": [{"question": "q", "answer": "a" * 321}],
            "citationsToEarn": [{"name": "dir", "why": "w", "evidenceId": "E2"}, {"name": "comp", "why": "w", "evidenceId": "E1"}]}
@@ -521,16 +473,16 @@ def _selfcheck() -> None:
     assert site["servicePages"][0]["targetPhrase"] == "fiberglass hull repair near me"
 
     assert jsonld_ok('{"@type": "LocalBusiness"}') and not jsonld_ok("{oops") and not jsonld_ok(None)
-    assert json.loads(fallback_jsonld(intake))["@type"] == "LocalBusiness"
+    assert json.loads(fallback_jsonld(v2))["@type"] == "LocalBusiness"
 
 
 async def run_blueprints(s: dict, answers: dict) -> None:
-    rep, intake = s["report"], s["intake"]
+    rep, intake = s["report"], s["business"]
     stop = rep["differentiation"]["stopLeadingWith"]
     d, hd = rep["differentiation"], rep["handout"]
 
     def build(tool: dict, label: str, extra: str) -> dict:
-        ctx = (f"BUSINESS INTAKE:\n{json.dumps(intake, indent=1)}\n\nOWNER ANSWERS:\n{json.dumps(answers, indent=1)}\n\n"
+        ctx = (f"BUSINESS INPUTS:\n{json.dumps(intake, indent=1)}\n\nOWNER ANSWERS:\n{json.dumps(answers, indent=1)}\n\n"
                f"CHOSEN LANE: {d['recommendedLane']}\nSTOP LEADING WITH: {json.dumps(stop)}\n"
                f"SEARCH PHRASES: {json.dumps(hd['searchPhrases'])}\n\nLIVE WEB EVIDENCE:\n{evidence_block(s)}\n\n{COPY_RULES}\n")
         return call(tool, ctx + extra, label)
@@ -545,7 +497,7 @@ async def run_blueprints(s: dict, answers: dict) -> None:
         return build(ADS_TOOL, "call C (ads+visibility)",
                      "You write local Google Search ads, a Meta ad and a Google + AI search visibility plan. Respond only by calling the submit_ads_and_visibility tool. "
                      f"Limits, count characters: 6-10 Google headlines at most 30 characters each, 2-4 descriptions at most 90, Meta primaryText at most 125, "
-                     f"Meta headline at most 40, geoRadiusMiles {intake['radiusMiles']}; negativeKeywords include every STOP LEADING WITH service; "
+                     f"Meta headline at most 40, geoRadiusMiles {intake.get('radiusMiles', 3)}; negativeKeywords include every STOP LEADING WITH service; "
                      "GBP description at most 700 characters, specialty first, area named; 3-5 aiSearchAnswers, each answer at most 300 characters in plain "
                      "sentences naming the business, the specialty and the area first, no superlatives; 3-5 citationsToEarn, each citing the evidenceId of a "
                      "(platform) evidence item. Use the support.google.com evidence for a real GBP category name.")
