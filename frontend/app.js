@@ -1,3 +1,6 @@
+import { renderReport } from "./report.js";
+import { showWatchHome } from "./watch.js";
+
 const DISCLAIMER = "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement.";
 const HINT = " Try ?fallback=demo for the offline snapshot.";
 const SUGGESTED = {
@@ -20,15 +23,19 @@ const STEP_FIELDS = [
   ["services"],
   ["specialty"],
 ];
-const STAGES = {
-  scanning_competitors: "Scanning Chicago competitors", mining_reviews: "Mining reviews for friction",
-  finding_platforms: "Finding trade platforms", worker_done: "Evidence collected",
-  synthesizing: "Synthesizing with Claude…", report_ready: "Report ready", error: "Error",
-};
+const RAIL = [
+  ["scanning", "Scanning"],
+  ["reviews", "Reviews"],
+  ["directories", "Directories"],
+  ["lane", "Your lane"],
+  ["blueprints", "Blueprints"],
+];
 
 let state = "intake"; // intake | questions | report
 let session = null;
-let report = null;
+let reportStamp = "";
+let pollOrder = 0;
+let latestPoll = 0;
 let timer = null;
 let ui = {};
 let presets = [];
@@ -68,7 +75,12 @@ const h = (tag, props = {}, ...kids) => {
   }
   for (const kid of kids.flat()) {
     if (kid == null || kid === false) continue;
-    e.append(kid);
+    if (kid instanceof Node) e.append(kid);
+    else {
+      const text = document.createTextNode("");
+      text.textContent = kid;
+      e.append(text);
+    }
   }
   return e;
 };
@@ -78,7 +90,6 @@ const isHttp = (u) => { try { return new URL(u).protocol === "https:"; } catch {
 const link = (url, text) => isHttp(url)
   ? h("a", { href: url, target: "_blank", rel: "noopener" }, text || hostname(url))
   : h("span", {}, text || "");
-
 async function api(path, method, body) {
   const res = await fetch(path, {
     method, headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -86,17 +97,14 @@ async function api(path, method, body) {
   });
   if (!res.ok) {
     const text = await res.text();
-    const err = new Error(`${res.status} ${text.slice(0, 200)}`);
-    try { err.payload = JSON.parse(text); } catch { err.payload = null; }
+    let payload;
+    try { payload = JSON.parse(text); } catch { payload = null; }
+    const err = new Error(typeof payload?.detail === "string" ? payload.detail : `Server returned ${res.status}.`);
+    err.status = res.status;
+    err.payload = payload;
     throw err;
   }
   return res.json();
-}
-
-function fieldError(detail, field) {
-  if (!Array.isArray(detail)) return "";
-  const hit = detail.find((item) => (item.loc || []).includes(field) || (item.loc || []).join(".").includes(field));
-  return hit ? hit.msg : "";
 }
 
 function stepForField(field) {
@@ -104,38 +112,68 @@ function stepForField(field) {
   return idx < 0 ? 0 : idx;
 }
 
+function stopPolling() {
+  if (timer) {
+    clearInterval(timer);
+    latestPoll = pollOrder;
+    timer = null;
+  }
+}
+
+function startPolling() {
+  stopPolling();
+  timer = setInterval(poll, 1500);
+  poll();
+}
+
+function railIndex(stage) {
+  if (stage === "report_ready") return RAIL.length;
+  if (stage === "mining_reviews") return 1;
+  if (stage === "finding_platforms" || stage === "worker_done") return 2;
+  if (stage === "synthesizing" || stage === "synthesizing_lane") return 3;
+  if (stage === "synthesizing_blueprints") return 4;
+  return 0;
+}
+
+function stageRail(stage) {
+  const current = railIndex(stage);
+  const list = h("ol", { class: "stage-rail", "aria-label": "Research stages" });
+  RAIL.forEach(([, label], i) => {
+    const done = current > i || current === RAIL.length;
+    const isCurrent = current === i;
+    const mark = done ? "✓" : i + 1;
+    list.append(h("li", {
+      "aria-current": isCurrent ? "step" : "false",
+      class: "rail-stop" + (done ? " done" : "") + (isCurrent ? " current" : ""),
+    }, h("span", { class: "rail-mark" + (done ? " checked" : "") + (isCurrent ? " filled" : ""), "aria-hidden": "true" }, mark),
+      h("span", { class: "rail-label" }, label)));
+  });
+  return list;
+}
+
+function paintRail(stage) {
+  if (!ui.rail || !stage || stage === "error") return;
+  const next = stageRail(stage);
+  ui.rail.replaceWith(next);
+  ui.rail = next;
+}
+
 function go(next) {
   state = next;
-  clearInterval(timer);
+  if (next !== "questions" && next !== "report") stopPolling();
   ui = {};
   root.replaceChildren(views[state]());
   window.scrollTo(0, 0);
 }
 
-let reportMeta = {};
-function showReport(r, meta = {}) {
-  report = r;
-  reportMeta = { partial: false, sectionErrors: {}, offline: false, ...meta };
-  if (state === "report") return renderInto();
-  go("report");
-}
-
-function renderInto() {
-  import("./report.js").then((m) => ui.reportRoot && m.renderReport(ui.reportRoot, report, reportMeta))
-    .catch((e) => setErr(ui.reportErr, "Could not load the report view: " + e.message));
-}
-
-async function pollReport() {
-  try {
-    const s = await api(`/api/sessions/${session.sessionId}`, "GET");
-    if (state !== "report" || !s.report) return;
-    const done = s.workerStage === "report_ready" || s.workerStage === "error";
-    if (done) clearInterval(timer);
-    if (done === !reportMeta.partial && JSON.stringify(s.report) === JSON.stringify(report)) return;
-    showReport(s.report, { partial: !done, sectionErrors: s.sectionErrors || {} });
-  } catch (e) {
-    setErr(ui.reportErr, "Lost contact with the backend: " + e.message);
-  }
+function showReport(report, { partial = false, sectionErrors = {}, offline = false } = {}) {
+  if (!partial) stopPolling();
+  const stamp = JSON.stringify([report, partial, sectionErrors]);
+  if (state === "report" && stamp === reportStamp) return;
+  reportStamp = stamp;
+  if (state !== "report") go("report");
+  ui.rail.hidden = !partial;
+  renderReport(ui.reportRoot, report, { partial, sectionErrors, offline });
 }
 
 function errBox() {
@@ -149,8 +187,11 @@ function setErr(el, msg) {
 const views = {
   intake() {
     const wrap = h("div", { class: "intake" });
-    const progress = h("p", { class: "progress" }, intakeStep < 4 ? `Step ${intakeStep + 1} of 4` : "Review");
+    const progress = h("div", { class: "progress" },
+      h("span", {}, intakeStep < 4 ? `Step ${intakeStep + 1} of 4` : "Review"),
+      [0, 1, 2, 3].map(i => h("span", { class: i <= intakeStep ? "filled" : "" })));
     const card = h("form", { class: "card question" });
+    card.append(progress);
     const mount = (...nodes) => { for (const node of nodes) if (node != null && node !== false) card.append(node); };
     const err = errBox();
     const payload = () => ({
@@ -209,43 +250,49 @@ const views = {
       intakeStep += 1;
       go("intake");
     };
-    const back = () => { if (intakeStep > 0) { intakeStep -= 1; go("intake"); } };
+    const back = () => { if (intakeStep > 0) { syncFields(); intakeStep -= 1; go("intake"); } };
     card.addEventListener("submit", (e) => { e.preventDefault(); if (intakeStep < 4) next(); else start(); });
     card.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && e.target && e.target.name !== "service") {
+      if (e.key === "Tab" && e.shiftKey && e.target === card.querySelector("input,button") && intakeStep > 0) {
         e.preventDefault();
-        if (intakeStep < 4) next();
-        else start();
+        back();
       }
-      if (e.key === "Tab" && e.shiftKey && intakeStep > 0) { e.preventDefault(); back(); }
     });
 
     if (intakeStep === 0) {
-      const area = h("input", { name: "area", value: intake.location.area, placeholder: "Lincoln Park, Burnham Harbor…" });
-      const zip = h("input", { name: "zip", value: intake.location.zip, placeholder: "optional", inputmode: "numeric" });
+      const area = h("input", { name: "area", maxlength: "80", value: intake.location.area, placeholder: "Lincoln Park, Chicago" });
+      const zip = h("input", { name: "zip", maxlength: "5", value: intake.location.zip, placeholder: "60614", inputmode: "numeric" });
       area.addEventListener("input", () => { intake.location.area = area.value; });
       zip.addEventListener("input", () => { intake.location.zip = zip.value; });
-      const rings = h("div", { class: "rings", "aria-hidden": "true" });
-      rings.innerHTML = `<svg viewBox="0 0 120 120" width="96" height="96"><circle cx="60" cy="60" r="48" class="ring ${intake.radiusMiles >= 3 ? "on" : ""}"/><circle cx="60" cy="60" r="32" class="ring ${intake.radiusMiles >= 2 ? "on" : ""}"/><circle cx="60" cy="60" r="16" class="ring ${intake.radiusMiles >= 1 ? "on" : ""}"/><circle cx="60" cy="54" r="5" class="pin"/></svg>`;
-      const miles = h("div", { class: "miles", role: "group", "aria-label": "Radius in miles" },
-        [1, 2, 3].map((n) => h("button", {
-          class: "btn mile" + (intake.radiusMiles === n ? " on" : ""), type: "button",
-          onclick: () => { intake.radiusMiles = n; go("intake"); },
-        }, `${n} mi`)));
+      const rings = document.getElementById("radius-chart").content.cloneNode(true);
+      const circles = rings.querySelectorAll(".ring");
+      const miles = h("div", { class: "miles", role: "group", "aria-label": "Radius in miles" });
+      const radiusLabel = h("p", { class: "muted" });
+      function setRadius(n) {
+        radiusLabel.textContent = `Compare businesses within ${n} ${n === 1 ? "mile" : "miles"}.`;
+        intake.radiusMiles = n;
+        circles.forEach((circle, i) => circle.classList.toggle("on", i + 1 === n));
+        Array.from(miles.children).forEach((btn, i) => btn.setAttribute("aria-pressed", String(i + 1 === n)));
+      }
+      for (const n of [1, 2, 3]) miles.append(h("button", {
+        class: "btn mile", type: "button", onclick: () => setRadius(n),
+      }, `${n} mi`));
+      setRadius(intake.radiusMiles);
       mount(
         h("h2", {}, "Where are you located?"),
-        h("p", { class: "muted" }, "Use a neighborhood or landmark, and keep the search radius to 3 miles at most."),
-        h("label", {}, "Neighborhood or landmark", area),
-        intakeErrors["location.area"] ? h("div", { class: "err", role: "alert" }, intakeErrors["location.area"]) : null,
-        h("label", {}, "ZIP, optional", zip),
-        intakeErrors["location.zip"] ? h("div", { class: "err", role: "alert" }, intakeErrors["location.zip"]) : null,
-        h("div", { class: "radius-row" }, miles, rings),
+        h("div", { class: "location-fields" },
+          h("label", {}, "Neighborhood or landmark", area,
+            intakeErrors["location.area"] ? h("span", { class: "err", role: "alert" }, intakeErrors["location.area"]) : null),
+          h("label", {}, "ZIP ", h("span", { class: "muted" }, "(optional)"), zip,
+            intakeErrors["location.zip"] ? h("span", { class: "err", role: "alert" }, intakeErrors["location.zip"]) : null)),
+        h("div", { class: "radius-row" },
+          h("div", {}, h("strong", {}, "Search radius"), miles, radiusLabel), rings),
         intakeErrors.radiusMiles ? h("div", { class: "err", role: "alert" }, intakeErrors.radiusMiles) : null,
       );
     } else if (intakeStep === 1) {
-      const trade = h("input", { name: "trade", value: intake.trade, placeholder: "Dentist, painter, handyman, boat repair…" });
-      const name = h("input", { name: "businessName", value: intake.businessName, placeholder: "Business name" });
-      const site = h("input", { name: "websiteUrl", value: intake.websiteUrl, placeholder: "https:// optional" });
+      const trade = h("input", { name: "trade", maxlength: "60", value: intake.trade, placeholder: "Dentist, painter, handyman, boat repair…" });
+      const name = h("input", { name: "businessName", maxlength: "80", value: intake.businessName, placeholder: "Business name" });
+      const site = h("input", { name: "websiteUrl", maxlength: "200", value: intake.websiteUrl, placeholder: "https:// optional" });
       trade.addEventListener("input", () => { intake.trade = trade.value; });
       name.addEventListener("input", () => { intake.businessName = name.value; });
       site.addEventListener("input", () => { intake.websiteUrl = site.value; });
@@ -260,12 +307,16 @@ const views = {
         intakeErrors.websiteUrl ? h("div", { class: "err", role: "alert" }, intakeErrors.websiteUrl) : null,
       );
     } else if (intakeStep === 2) {
-      const box = h("input", { name: "service", placeholder: "Type a service, then Enter" });
+      const box = h("input", { name: "service", "aria-label": "Add a service", maxlength: "60", placeholder: "Type a service, then Enter" });
       const add = (value) => {
         const text = value.trim();
-        if (!text || intake.services.length >= 12) return;
+        if (text.length < 2 || intake.services.length >= 12) {
+          err.textContent = text.length < 2 ? "Use at least two characters for each service." : "Remove a service to add another one.";
+          return;
+        }
         if (intake.services.some((item) => item.toLowerCase() === text.toLowerCase())) return;
         intake.services.push(text);
+        delete intakeErrors.services;
         go("intake");
       };
       box.addEventListener("keydown", (e) => {
@@ -290,15 +341,18 @@ const views = {
         intakeErrors.services ? h("div", { class: "err", role: "alert" }, intakeErrors.services) : null,
       );
     } else if (intakeStep === 3) {
-      const specialty = h("input", { name: "specialty", value: intake.specialty, placeholder: EXAMPLES[tradeKind(intake.trade)] });
-      specialty.addEventListener("input", () => { intake.specialty = specialty.value; });
+      const specialty = h("input", { name: "specialty", "aria-label": "Your specialty", maxlength: "120", value: intake.specialty, placeholder: EXAMPLES[tradeKind(intake.trade)] });
+      specialty.addEventListener("input", () => {
+        intake.specialty = specialty.value;
+        Array.from(options.children).forEach(btn => btn.setAttribute("aria-pressed", String(btn.textContent === intake.specialty)));
+      });
       const options = h("div", { class: "chips" }, intake.services.map((service) => h("button", {
-        class: "chip" + (intake.specialty === service ? " on" : ""), type: "button",
-        onclick: () => { intake.specialty = service; go("intake"); },
+        class: "chip", type: "button", "aria-pressed": String(intake.specialty === service),
+        onclick: () => { specialty.value = service; specialty.dispatchEvent(new Event("input")); },
       }, service)));
       mount(
         h("h2", {}, "Pick the one thing you want to be known for."),
-        h("p", { class: "muted" }, "To be found today, specialize. Choose one service or type a tighter lane."),
+        h("p", { class: "muted" }, "Choose a service or describe your specialty in your own words."),
         options, specialty,
         h("p", { class: "muted" }, EXAMPLES[tradeKind(intake.trade)]),
         intakeErrors.specialty ? h("div", { class: "err", role: "alert" }, intakeErrors.specialty) : null,
@@ -316,7 +370,8 @@ const views = {
 
     const actions = h("div", { class: "row" },
       intakeStep > 0 ? h("button", { class: "btn", type: "button", onclick: back }, "Back") : null,
-      h("button", { class: "btn primary", type: "submit" }, intakeStep < 4 ? "Next" : "Start research"));
+      h("button", { class: "btn primary", type: "submit" }, intakeStep < 4 ? "Next" : "Start research",
+        h("span", { "aria-hidden": "true" }, "→")));
     card.append(actions, err);
     const presetBar = h("div", { class: "presets" }, presets.map((preset) => h("button", {
       class: "quiet", type: "button",
@@ -332,105 +387,166 @@ const views = {
         go("intake");
       },
     }, "Try: " + preset.label)));
-    wrap.append(progress, card, presetBar);
-    queueMicrotask(() => { const focusable = card.querySelector("input,button"); if (focusable) focusable.focus(); });
+    if (intakeStep === 0) wrap.append(h("div", { class: "intro" },
+      h("h2", {}, "Find your ", h("em", {}, "local edge.")),
+      h("p", {}, "See how nearby businesses compete. Get a plan for your website, ads and search results built around your specialty.")));
+    wrap.append(card);
+    if (intakeStep === 0) {
+      if (presets.length) wrap.append(presetBar);
+      const watchHome = h("div", { id: "watch-home" });
+      wrap.append(watchHome);
+      showWatchHome(watchHome);
+    }
+    queueMicrotask(() => {
+      const focusable = card.querySelector("input") || card.querySelector("button[type=submit]");
+      focusable.focus({ preventScroll: true });
+    });
     return wrap;
   },
 
   questions() {
     const answers = {};
-    const qs = session.questions.map((q) => {
-      const ta = h("textarea", { "aria-label": q.text });
+    const qs = (session.questions || []).map((q) => {
+      const ta = h("textarea", { "aria-label": q.text, maxlength: "500", required: "", placeholder: "Select above or write your answer" });
       answers[q.id] = ta;
-      const chips = h("div", { class: "chips" }, q.chips.map((c) => h("button", {
-        class: "chip", type: "button",
-        onclick: () => { ta.value = ta.value.trim() ? ta.value.trim().replace(/,$/, "") + ", " + c : c; ta.focus(); },
-      }, c)));
+      const chips = h("div", { class: "chips" }, (q.chips || []).map((c) => {
+        const btn = h("button", { class: "chip", type: "button", "aria-pressed": "false" }, c);
+        btn.addEventListener("click", () => {
+          const items = ta.value.split(",").map(item => item.trim()).filter(Boolean);
+          const selected = items.includes(c);
+          const value = (selected ? items.filter(item => item !== c) : [...items, c]).join(", ");
+          if (value.length > ta.maxLength) {
+            ta.setCustomValidity("Use 500 characters or fewer.");
+            ta.reportValidity();
+            return;
+          }
+          ta.value = value;
+          ta.dispatchEvent(new Event("input"));
+        });
+        return btn;
+      }));
+      ta.addEventListener("input", () => {
+        ta.setCustomValidity(ta.value.trim() ? "" : "Choose a chip or write your own answer.");
+        const items = ta.value.split(",").map(item => item.trim());
+        for (const btn of chips.children) {
+          const selected = items.includes(btn.textContent);
+          btn.setAttribute("aria-pressed", String(selected));
+          btn.classList.toggle("strike", selected && q.id === "q1");
+        }
+      });
       const box = h("div", { class: "q" }, h("p", {}, h("strong", {}, q.text)), chips, ta);
       if (q.id === "q2") box.append((ui.hint = h("div", { class: "hint", hidden: "" })));
       return box;
     });
     const err = errBox();
-    const btn = h("button", { class: "btn primary", type: "button" }, "Build my lane");
+    const btn = ui.build = h("button", { class: "btn primary", type: "button" }, "Build my lane");
     btn.addEventListener("click", async () => {
+      if (!answers.q1.reportValidity() || !answers.q2.reportValidity()) return;
       btn.disabled = true;
       btn.textContent = "Synthesizing with Claude…";
       setErr(err, "");
+      if (!timer) startPolling();
+      const id = session.sessionId;
       try {
-        const r = await api(`/api/sessions/${session.sessionId}/complete`, "POST",
+        const r = await api(`/api/sessions/${id}/complete`, "POST",
           { answers: { q1: answers.q1.value, q2: answers.q2.value } });
-        showReport(r.report);
+        if (session?.sessionId === id) showReport(r.report, { sectionErrors: r.sectionErrors });
       } catch (e) {
+        if (session?.sessionId !== id || state !== "questions") return;
+        if (e.status === 409) {
+          if (!timer) startPolling();
+          return;
+        }
         btn.disabled = false;
         btn.textContent = "Build my lane";
-        setErr(err, "Synthesis failed: " + e.message);
+        setErr(err, "Could not build your report. " + e.message);
       }
     });
-    ui.stage = h("span", { class: "stage" });
-    ui.count = h("span", { class: "muted" });
-    ui.list = h("ul", { class: "ticker" });
+    ui.rail = stageRail((session && session.workerStage) || "scanning_competitors");
+    ui.counters = h("p", { class: "research-counters", "aria-live": "polite" }, "0 competitors · 0 reviews · 0 directories");
+    ui.list = h("ul", { class: "ticker research-log", "aria-live": "polite" });
     ui.err = errBox();
-    timer = setInterval(poll, 1500);
-    poll();
-    return h("div", { class: "cols" },
-      h("section", { class: "card" }, h("h2", {}, "Two questions"), qs, h("div", { class: "row" }, btn), err),
-      h("section", { class: "card" }, h("h2", {}, "Live evidence"),
-        h("div", {}, ui.stage, " · ", ui.count), ui.list, ui.err));
+
+    startPolling();
+    return h("div", { class: "research-view" },
+      h("h2", { class: "research-heading" }, "Researching ", h("em", {}, intake.location.area)),
+      ui.rail,
+      h("div", { class: "research-cols" },
+        h("section", { class: "card follow-ups" }, h("h2", {}, "Two questions"), qs, h("div", { class: "row" }, btn), err),
+        h("section", { class: "card research-log-card" },
+          h("h2", {}, "Research log"),
+          ui.counters, ui.list, ui.err)));
   },
 
   report() {
     ui.reportRoot = h("div");
-    ui.reportErr = errBox();
-    renderInto();
-    if (reportMeta.partial && session) timer = setInterval(pollReport, 1500);
-    const again = h("button", { class: "btn", type: "button", onclick: () => { session = report = null; intake = emptyIntake(); intakeStep = 0; intakeErrors = {}; go("intake"); } }, "Start over");
-    return h("div", {}, ui.reportErr, ui.reportRoot, h("div", { class: "row" }, again));
+    ui.err = errBox();
+    ui.rail = stageRail("synthesizing_blueprints");
+    const again = h("button", { class: "btn", type: "button", onclick: () => {
+      if (fallback) return location.assign("?start=1");
+      session = null;
+      intake = emptyIntake();
+      intakeStep = 0;
+      intakeErrors = {};
+      go("intake");
+    } }, "Start over");
+    return h("div", {}, ui.rail, ui.err, ui.reportRoot, h("div", { class: "row" }, again));
   },
 };
 
-function copyBtn(getText, label = "Copy") {
-  const b = h("button", { class: "btn small", type: "button" }, label);
-  b.addEventListener("click", async () => {
-    const text = getText();
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = h("textarea", { style: "position:fixed;opacity:0" });
-      ta.value = text;
-      document.body.append(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
-    b.textContent = "Copied";
-    setTimeout(() => (b.textContent = label), 1500);
-  });
-  return b;
-}
-
 async function poll() {
+  if (!session) return;
   const id = session.sessionId;
+  const order = ++pollOrder;
   try {
     const s = await api(`/api/sessions/${id}`, "GET");
-    if (state !== "questions" || session.sessionId !== id) return;
-    if (s.report) return showReport(s.report, { partial: s.workerStage !== "report_ready", sectionErrors: s.sectionErrors || {} });
-    ui.stage.textContent = STAGES[s.workerStage] || s.workerStage;
-    ui.count.textContent = `${s.evidenceCount ?? 0} sources`;
-    if (s.dynamicQ2Hint) { ui.hint.textContent = s.dynamicQ2Hint; ui.hint.hidden = false; }
-    ui.list.replaceChildren(...(s.liveTicker || []).slice().reverse().map((t) => h("li", {},
-      h("span", { class: "badge " + t.kind, style: "margin:0 6px 0 0" }, t.kind),
-      link(t.sourceUrl, t.label), " ", h("span", { class: "muted" }, hostname(t.sourceUrl)))));
-    setErr(ui.err, s.workerStage === "error" ? s.error || "Backend reported an error." : "");
+    if (session?.sessionId !== id || order <= latestPoll) return;
+    latestPoll = order;
+    const done = s.workerStage === "report_ready" || s.workerStage === "error";
+    if (done) stopPolling();
+    if (s.report) showReport(s.report, { partial: !done, sectionErrors: s.sectionErrors });
+    setErr(ui.err, s.workerStage === "error" ? s.error || "Research could not finish." : "");
+    if (state !== "questions") return;
+    if (s.workerStage === "error") {
+      ui.build.disabled = false;
+      ui.build.textContent = "Build my lane";
+    }
+    paintRail(s.workerStage);
+    const kinds = s.evidenceByKind || {};
+    const counts = `${kinds.competitor ?? 0} competitors · ${kinds.review ?? 0} reviews · ${kinds.platform ?? 0} directories`;
+    if (counts !== ui.counters.textContent) ui.counters.textContent = counts;
+    if (s.dynamicQ2Hint && ui.hint) {
+      ui.hint.textContent = s.dynamicQ2Hint;
+      ui.hint.hidden = false;
+    }
+    const ticker = s.liveTicker || [];
+    const stamp = JSON.stringify(ticker);
+    if (ui.tickerStamp === stamp) return;
+    ui.tickerStamp = stamp;
+    ui.list.replaceChildren(...ticker.slice().reverse().map(t => h("li", {},
+      h("span", { class: "badge" }, t.kind || "source"),
+      link(t.sourceUrl, t.label),
+      h("span", { class: "domain" }, t.domain || hostname(t.sourceUrl)))));
   } catch (e) {
-    if (state === "questions") setErr(ui.err, "Lost contact with the backend: " + e.message);
+    if (session?.sessionId === id && order > latestPoll) setErr(ui.err, "Lost contact with the backend. " + e.message);
   }
 }
 
-const fallback = new URLSearchParams(location.search).get("fallback");
+const params = new URLSearchParams(location.search);
+const fallback = params.get("fallback");
 if (fallback === "demo" || fallback === "dental") {
-  document.getElementById("offline").hidden = false;
   fetch(`fallback-${fallback}.json`).then((r) => r.json()).then((j) => showReport(j.report || j, { offline: true }))
     .catch((e) => root.replaceChildren(h("div", { class: "err" }, `Could not load fallback-${fallback}.json: ` + e.message)));
 } else {
-  api("/api/presets", "GET").then((rows) => { presets = rows; go("intake"); }).catch(() => go("intake"));
+  const font = h("link", {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&display=swap",
+  });
+  document.head.append(font);
+  if (params.get("start") === "1") {
+    api("/api/presets", "GET").then((rows) => { presets = rows; go("intake"); }).catch(() => go("intake"));
+  } else {
+    root.replaceChildren(document.getElementById("landing").content.cloneNode(true));
+    showWatchHome(document.getElementById("watch-home"));
+  }
 }

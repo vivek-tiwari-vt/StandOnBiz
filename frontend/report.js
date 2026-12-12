@@ -1,3 +1,6 @@
+import { renderGraphs } from "./graphs.js";
+import { watchCompetitors } from "./watch.js";
+
 const safety = "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement.";
 
 function el(tag, className, text) {
@@ -113,7 +116,7 @@ function lane(d) {
     box("r-strike", chips(d.stopLeadingWith)), table);
 }
 
-function evidence(items, competitors) {
+function evidence(items, competitors, offline) {
   if (!items.length) return paragraph("No cited sources available.");
   const board = box(competitors ? "r-pair" : "r-card");
   for (const item of items) {
@@ -131,7 +134,9 @@ function evidence(items, competitors) {
     entry.append(el("blockquote", "", item.verbatimSnippet), source(item));
     board.append(entry);
   }
-  return board;
+  if (!competitors) return board;
+  watchCompetitors(board, items, offline);
+  return box("r-stack", el("p", "r-note", "Watch competitors in this browser. Future reports compare excerpts when the same source appears. No background scans."), board);
 }
 
 function wireBlock(name, text, ...content) {
@@ -238,7 +243,7 @@ function handout(h, stop) {
     ["LocalBusiness JSON-LD", h.jsonLdSchema, el("pre", "", h.jsonLdSchema)],
     ["7-day checklist", days, box("", ...days.map(check))],
   ];
-  const full = ["# Pick a Lane handout"];
+  const full = ["# Stand on Biz handout"];
   const panel = box("r-card");
   for (const [name, value, preview] of parts) {
     panel.append(field(name, value, preview));
@@ -264,7 +269,7 @@ export function renderReport(root, report, { sectionErrors = {}, partial = false
   }
   const sections = [
     ["lane", "Lane", "differentiation", lane],
-    ["competitors", "Competitors", "competitors", items => evidence(items, true)],
+    ["competitors", "Competitors", "competitors", items => evidence(items, true, offline)],
     ["platforms", "Where you get found", "platforms", items => evidence(items, false)],
     ["website", "Website", "websiteBlueprint", website],
     ["ads", "Ads", "adsBlueprint", data => ads(data, business)],
@@ -306,6 +311,10 @@ export function renderReport(root, report, { sectionErrors = {}, partial = false
       section.append(skeleton);
     } else {
       section.append(render(report[key]));
+    }
+    if (id === "lane") {
+      const graphs = renderGraphs(report);
+      if (graphs) section.append(graphs);
     }
     content.append(section);
     return { section, jump };

@@ -3,19 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pick a Lane</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&display=swap">
+<title>Stand on Biz</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="report.css">
+<link rel="stylesheet" href="watch.css">
 </head>
 <body>
 <header class="top">
-  <strong>Pick a Lane</strong><span class="muted"> — Chicago niche positioning workbench</span>
-  <span id="offline" class="badge" hidden>offline snapshot</span>
+  <div>
+    <h1><a href="./"><img src="standonbiz.svg" width="105" height="60" alt="Stand on Biz"></a></h1>
+    <nav aria-label="Example reports">
+      <span>Example reports</span>
+      <a href="?fallback=demo">Boat repair</a>
+      <a href="?fallback=dental">Dentist</a>
+    </nav>
+  </div>
 </header>
 <main id="app"></main>
 <footer class="safety" id="safety"></footer>
-<script src="app.js"></script>
+<template id="landing">
+  <section class="welcome">
+    <div>
+      <h2>Give neighbors a reason to <em>choose you.</em></h2>
+      <p>Every local business deserves to be known for what it does best. Stand on Biz shows you where nearby competitors leave a gap and how to make your specialty easy to find.</p>
+      <div class="row">
+        <a class="btn primary" href="?start=1">Find my lane <span aria-hidden="true">→</span></a>
+        <a class="sample" href="?fallback=demo">See a sample report</a>
+      </div>
+    </div>
+    <svg class="market-map" viewBox="0 0 480 355" aria-hidden="true">
+      <defs>
+        <pattern id="streets" x="0" y="0" width="62" height="42" patternUnits="userSpaceOnUse">
+          <rect width="62" height="42" fill="var(--card)"/>
+          <path d="M0 0H62M0 21H62M0 0V42M31 0V42" fill="none" stroke="var(--rule)" stroke-width="2"/>
+        </pattern>
+      </defs>
+      <rect width="480" height="355" fill="url(#streets)"/>
+      <g fill="none" stroke="var(--rule)" stroke-width="5">
+        <path d="M0 130l95-3 110 100 94 128M18 355 287 0M0 245l275-132 77 1"/>
+        <path d="M70 0v62l20 19v163l-35 34v77M0 303h250l99-46"/>
+      </g>
+      <path class="shore" d="M317-2l-6 40 23 25-8 31 39 40-16 15 7 29 44 0v13h-45l-11 17-14-10-15 27 6 33-36 31 23 36-22 34H485V-2Z"/>
+      <g transform="translate(205 173)">
+        <circle class="range" r="145"/>
+        <circle class="range" r="98"/>
+        <circle class="range" r="52"/>
+        <circle class="point" cx="-83" cy="-66" r="7"/>
+        <circle class="point" cx="-53" cy="55" r="7"/>
+        <circle class="point" cx="94" cy="11" r="7"/>
+        <circle class="point" cx="39" cy="-89" r="7"/>
+        <circle class="point" cx="-106" cy="33" r="7"/>
+        <path class="marker" d="M0 0C-4-5-20-21-20-33a20 20 0 1 1 40 0C20-21 4-5 0 0"/>
+        <circle cy="-33" r="8" fill="var(--card)"/>
+        <path d="M0 0l43 43h90" fill="none" stroke="var(--ink)"/>
+        <rect x="49" y="27" width="136" height="32" rx="5" fill="var(--ink)"/>
+        <text x="117" y="48" fill="var(--card)">Your business</text>
+      </g>
+      <path class="marker" d="m432 39 9 24-9-5-9 5z"/>
+      <text x="432" y="31" fill="var(--ink)">N</text>
+      <path d="M19 312v8h48v-8m0 8h48v-8" stroke="var(--ink)" fill="none" stroke-width="2"/>
+      <text x="67" y="341" fill="var(--ink)">2 mi</text>
+    </svg>
+  </section>
+  <ol class="how">
+    <li><h3>Map your market</h3><p>Tell us where you work and what you offer. We check nearby businesses, public reviews and trade directories for your area.</p></li>
+    <li><h3>Choose a specialty</h3><p>Compare competitors in charts, check the sources and see what could set you apart. Save competitors to spot changes the next time you run a report.</p></li>
+    <li><h3>Put it to work</h3><p>Take home a website plan, ad copy, search answers and a seven-day checklist. Copy each piece when you need it.</p></li>
+  </ol>
+  <div id="watch-home"></div>
+</template>
+<template id="radius-chart">
+  <svg class="rings" viewBox="0 0 180 116" aria-hidden="true">
+    <path class="water" d="M122 0h58v116h-62l-6-7v-8l12-16-7-14 9-13-2-12 14-9-13-7 4-15z"/>
+    <path class="roads" d="M2 14h126M8 35h121M0 56h85l8-6h32M4 77h115M0 98h114M17 0v116M38 0v116M60 0v116M82 0v116M103 0v116M8 3l95 113M16 87l100-87M122 0l7 15-4 15 13 7-14 9 2 12-9 13 7 14-12 16v8l6 7"/>
+    <g transform="translate(82 56)">
+      <circle class="ring" r="17"/>
+      <circle class="ring" r="34"/>
+      <circle class="ring" r="51"/>
+      <path class="pin" d="M0 0C-2-3-11-11-11-18a11 11 0 1 1 22 0C11-11 2-3 0 0"/>
+      <circle class="pin-dot" cy="-18" r="4"/>
+    </g>
+    <path class="pin" d="m159 81 5 15-5-3-5 3z"/>
+    <text x="159" y="108" text-anchor="middle">N</text>
+  </svg>
+</template>
+<script type="module" src="app.js"></script>
 </body>
 </html>

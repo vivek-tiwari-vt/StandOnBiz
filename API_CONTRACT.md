@@ -94,6 +94,7 @@ Response `422` (FastAPI default): `{ "detail": [ { "loc": ["body","radiusMiles"]
   "dynamicQ2Hint": "Nearby: Marine Gelcoat Repair; Skyway Yacht Works",
   "evidence": [ { "id": "E1", "kind": "competitor", "url": "https://...", "title": "...", "content": "..." } ],
   "report": null,
+  "sectionErrors": {},
   "error": null
 }
 ```
@@ -109,7 +110,7 @@ The server awaits the worker and then synthesizes in two stages:
 1. `synthesizing_lane`: Claude call A returns `differentiation`, `competitors`, `platforms` and `handout`. Citations are filled server-side.
 2. `synthesizing_blueprints`: Claude calls B (`websiteBlueprint`) and C (`adsBlueprint` + `searchVisibility`) run **in parallel**. Each receives call A's `recommendedLane` and `stopLeadingWith`, so they agree with it.
 
-Response `200`: `{ "report": PickALaneReportV2 }`. The call is idempotent once ready.
+Response `200`: `{ "report": PickALaneReportV2, "sectionErrors": {} }`. Both GET and POST can include a `sectionErrors` map from missing blueprint keys to plain-language errors. On a partial success the completed sections remain available. Concurrent builds can return `409`, in which case continue polling. The call is idempotent once ready.
 Response `502`: `{ "detail": "plain-language error" }`. A failed synthesis can be retried by calling again. Only a worker failure is final.
 
 ## 5. `PickALaneReportV2`
