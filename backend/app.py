@@ -1,13 +1,16 @@
 import asyncio
+import contextlib
 import json
 import os
 import re
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 import anthropic
+import httpx
 import tavily.errors
 from anthropic import Anthropic
 from dotenv import find_dotenv, load_dotenv
@@ -28,6 +31,54 @@ app = FastAPI()
 tav = TavilyClient()
 _claude: Anthropic | None = None
 SESSIONS: dict[str, dict] = {}
+
+
+def sb_key() -> str | None:
+    return os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+
+
+def supa() -> bool:  # Supabase on Vercel (many instances, no background work) or when forced; local dev and tests keep the in-memory dict
+    on = os.getenv("VERCEL") == "1" or os.getenv("SESSION_STORE") == "supabase"
+    return bool(on and os.getenv("SUPABASE_URL") and sb_key())
+
+
+async def _sb(method: str, params: dict | None = None, body: dict | None = None, prefer: str | None = None):
+    key = sb_key()
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", **({"Prefer": prefer} if prefer else {})}
+    r = await asyncio.to_thread(httpx.request, method, os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/sessions", params=params,
+                                content=None if body is None else json.dumps(body), headers=headers, timeout=15)  # dumps here, on the loop thread, so a concurrent worker write can't tear it
+    r.raise_for_status()
+    return r.json() if r.content else None
+
+
+def stored(s: dict, **over) -> dict:
+    return {"data": {**{k: v for k, v in s.items() if k != "task"}, **over}, "updated_at": datetime.now(timezone.utc).isoformat()}
+
+
+async def persist(s: dict) -> None:
+    if supa():
+        await _sb("POST", body={"id": s["sessionId"], **stored(s)}, prefer="resolution=merge-duplicates")
+
+
+async def claim(s: dict, from_stage: str, to_stage: str) -> bool:  # only the request whose PATCH matches the old stage proceeds
+    rows = await _sb("PATCH", {"id": f"eq.{s['sessionId']}", "data->>workerStage": f"eq.{from_stage}"},
+                     stored(s, workerStage=to_stage), prefer="return=representation")
+    if rows:
+        s["workerStage"] = to_stage
+    return bool(rows)
+
+
+async def run_saving(s: dict, coro) -> None:  # saves s every 0.5s while coro runs so polls on other instances see progress
+    if not supa():
+        return await coro
+    task = asyncio.ensure_future(coro)
+    try:
+        while not (await asyncio.wait({task}, timeout=0.5))[0]:
+            with contextlib.suppress(httpx.HTTPError):  # a missed interim save is fine; the final one below is not
+                await persist(s)
+    finally:
+        await persist(s)
+    return task.result()
 
 
 def cited_https(url: str | None) -> bool:
@@ -387,29 +438,45 @@ async def list_presets() -> list[dict]:
 @app.post("/api/sessions")
 async def create_session(body: IntakeV2):
     sid = uuid.uuid4().hex[:12]
-    s = {"sessionId": sid, "business": body.model_dump(), "workerStage": STAGES[0], "evidenceCount": 0,
+    s = {"sessionId": sid, "business": body.model_dump(), "workerStage": "queued" if supa() else STAGES[0], "evidenceCount": 0,
          "evidenceByKind": {"competitor": 0, "review": 0, "platform": 0},
          "liveTicker": [], "evidence": [], "report": None}
-    SESSIONS[sid] = s
-    s["task"] = asyncio.create_task(worker(s))
-    return {"sessionId": sid, "workerStage": s["workerStage"], "questions": make_questions(body)}
+    if supa():
+        await persist(s)  # the first GET claims "queued" and runs the worker inside that request
+    else:
+        SESSIONS[sid] = s
+        s["task"] = asyncio.create_task(worker(s))
+    return {"sessionId": sid, "workerStage": STAGES[0], "questions": make_questions(body)}
 
 
-def get_session(sid: str) -> dict:
-    if sid not in SESSIONS:
+async def get_session(sid: str) -> dict:
+    if supa():
+        rows = await _sb("GET", {"id": f"eq.{sid}", "select": "data"})
+        s = rows[0]["data"] if rows else None
+    else:
+        s = SESSIONS.get(sid)
+    if s is None:
         raise HTTPException(404, "unknown session")
-    return SESSIONS[sid]
+    return s
 
 
-@app.get("/api/sessions/{sid}")
-async def read_session(sid: str):
-    s = get_session(sid)
+def session_payload(s: dict) -> dict:
     out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "evidenceByKind", "liveTicker", "evidence")}
+    if out["workerStage"] == "queued":
+        out["workerStage"] = STAGES[0]
     for k in ("dynamicQ2Hint", "error"):
         if k in s:
             out[k] = s[k]
     out["report"], out["sectionErrors"] = s["report"], s.get("sectionErrors", {})
     return out
+
+
+@app.get("/api/sessions/{sid}")
+async def read_session(sid: str):
+    s = await get_session(sid)
+    if s["workerStage"] == "queued" and await claim(s, "queued", STAGES[0]):
+        await run_saving(s, worker(s))
+    return session_payload(s)
 
 
 STR = {"type": "string"}
@@ -672,6 +739,11 @@ def _selfcheck() -> None:
     assert "TMJ treatment" not in dental_chips
     assert "Cleanings" in dental_chips
     assert chips == ["Captaining", "Charters", "Detailing"]
+    queued = {"sessionId": "x", "workerStage": "queued", "evidenceCount": 0, "evidenceByKind": {}, "liveTicker": [], "evidence": [],
+              "report": None, "task": object()}
+    assert session_payload(queued)["workerStage"] == "scanning_competitors" and queued["workerStage"] == "queued"
+    saved = stored(queued, workerStage="scanning_competitors")["data"]
+    assert "task" not in saved and saved["workerStage"] == "scanning_competitors" and json.dumps(saved)
 
 
 async def run_blueprints(s: dict, answers: dict) -> None:
@@ -718,24 +790,43 @@ async def run_blueprints(s: dict, answers: dict) -> None:
 
 @app.post("/api/sessions/{sid}/complete")
 async def complete(sid: str, body: Complete):
-    s = get_session(sid)
+    s = await get_session(sid)
     if s["workerStage"] == "report_ready":
         return {"report": s["report"]}
     if s["workerStage"].startswith("synthesizing"):
         raise HTTPException(409, "The report is already being built")
-    await s["task"]
+    if supa():
+        if s["workerStage"] == "queued" and await claim(s, "queued", STAGES[0]):
+            await run_saving(s, worker(s))
+        for _ in range(31):  # another request is scanning: wait up to 30s for it
+            if s["workerStage"] not in ("queued", *STAGES):
+                break
+            await asyncio.sleep(1)
+            s = await get_session(sid)
+        else:
+            raise HTTPException(503, "research still running, try again")
+    else:
+        await s["task"]
     if s["workerStage"] == "error" and not s.get("evidence"):  # only a worker failure is final; a failed synthesis can be retried
         raise HTTPException(502, s["error"])
     s["error"], s["sectionErrors"], s["report"] = None, {}, None
-    try:
+    if supa() and not await claim(s, s["workerStage"], "synthesizing_lane"):  # two completes must not both synthesize
+        raise HTTPException(409, "The report is already being built")
+
+    async def synthesize() -> None:
         s["workerStage"] = "synthesizing_lane"
         s["report"] = await asyncio.to_thread(lane_report, s, body.answers)
         s["workerStage"] = "synthesizing_blueprints"
         await run_blueprints(s, body.answers)
+
+    try:
+        await run_saving(s, synthesize())
     except Exception as exc:
         s["workerStage"], s["error"], s["report"] = "error", explain(exc), None
+        await persist(s)
         raise HTTPException(502, s["error"])
     s["workerStage"] = "report_ready"
+    await persist(s)
     return {"report": s["report"]}
 
 

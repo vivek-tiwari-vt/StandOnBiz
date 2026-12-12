@@ -112,10 +112,30 @@ function go(next) {
   window.scrollTo(0, 0);
 }
 
-function showReport(r) {
-  if (state === "report") return;
+let reportMeta = {};
+function showReport(r, meta = {}) {
   report = r;
+  reportMeta = { partial: false, sectionErrors: {}, offline: false, ...meta };
+  if (state === "report") return renderInto();
   go("report");
+}
+
+function renderInto() {
+  import("./report.js").then((m) => ui.reportRoot && m.renderReport(ui.reportRoot, report, reportMeta))
+    .catch((e) => setErr(ui.reportErr, "Could not load the report view: " + e.message));
+}
+
+async function pollReport() {
+  try {
+    const s = await api(`/api/sessions/${session.sessionId}`, "GET");
+    if (state !== "report" || !s.report) return;
+    const done = s.workerStage === "report_ready" || s.workerStage === "error";
+    if (done) clearInterval(timer);
+    if (done === !reportMeta.partial && JSON.stringify(s.report) === JSON.stringify(report)) return;
+    showReport(s.report, { partial: !done, sectionErrors: s.sectionErrors || {} });
+  } catch (e) {
+    setErr(ui.reportErr, "Lost contact with the backend: " + e.message);
+  }
 }
 
 function errBox() {
@@ -359,60 +379,12 @@ const views = {
   },
 
   report() {
-    const d = report.differentiation, hd = report.handout;
-    const ops = d.standOutOperationally;
-    const hero = h("section", { class: "card" },
-      h("div", { class: "hero" },
-        h("div", {}, h("h3", {}, "Today"), h("div", { class: "before" }, d.beforeOffer)),
-        h("div", { class: "arrow", "aria-hidden": "true" }, "→"),
-        h("div", {}, h("h3", {}, "Your lane"), h("div", { class: "lane" }, d.recommendedLane))),
-      h("p", {}, d.whyThisWins),
-      h("div", {}, h("h3", {}, "Stop leading with"),
-        h("div", { class: "chips" }, (d.stopLeadingWith || []).map((s) => h("span", { class: "chip strike" }, s)))),
-      h("div", { class: "ops" },
-        [["Competitor gap", ops.competitorGap], ["Your operational edge", ops.yourOperationalEdge],
-          ["Proof to show", ops.proofToShow]].map(([l, t]) => h("div", {}, h("b", {}, l), t))));
-
-    const evidence = (x) => [h("blockquote", {}, x.verbatimSnippet), h("div", {}, link(x.sourceUrl, x.sourceTitle || hostname(x.sourceUrl)))];
-    const comps = h("section", { class: "card" }, h("h2", {}, "Cited competitors gap"),
-      h("div", { class: "cards" }, (report.competitors || []).map((c) => h("div", { class: "card" },
-        h("h3", {}, c.name, h("span", { class: "badge" + (c.tag === "Review Friction" ? " review" : "") }, c.tag)),
-        h("div", { class: "muted" }, c.area),
-        h("p", {}, h("b", {}, "Leads with: "), c.leadsWith),
-        h("p", {}, h("b", {}, "Gap / signal: "), c.gapOrReviewSignal),
-        evidence(c)))));
-    const plats = h("section", { class: "card" }, h("h2", {}, "Trade platforms"),
-      h("div", { class: "cards" }, (report.platforms || []).map((p) => h("div", { class: "card" },
-        h("h3", {}, p.name),
-        h("p", {}, h("b", {}, "Why it matters: "), p.whyItMatters),
-        h("p", {}, h("b", {}, "Publish: "), p.whatToPublish),
-        evidence(p)))));
-
-    const list = (a, tag = "ul") => h(tag, {}, (a || []).map((x) => h("li", {}, x)));
-    const bullets = (a) => (a || []).map((x) => "- " + x).join("\n");
-    const sections = [
-      ["One-line positioning", h("p", {}, hd.oneLinePositioning), hd.oneLinePositioning],
-      ["Who it's for", h("p", {}, hd.whoItIsFor), hd.whoItIsFor],
-      ["Stop leading with", list(d.stopLeadingWith), bullets(d.stopLeadingWith)],
-      ["5 search phrases", list(hd.searchPhrases), bullets(hd.searchPhrases)],
-      ["GBP / homepage blurb", h("p", {}, hd.gbpAndHomepageBlurb), hd.gbpAndHomepageBlurb],
-      ["3 FAQs", h("div", {}, (hd.faqs || []).map((f) => h("p", {}, h("b", {}, f.q), h("br"), f.a))),
-        (hd.faqs || []).map((f) => `**${f.q}**\n${f.a}`).join("\n\n")],
-      ["LocalBusiness JSON-LD", h("pre", {}, h("code", {}, hd.jsonLdSchema)), hd.jsonLdSchema],
-      ["7-day checklist", list(hd.sevenDayActionList, "ol"),
-        (hd.sevenDayActionList || []).map((x, i) => `${i + 1}. ${x}`).join("\n")],
-    ];
-    const full = () => "# Pick a Lane handout\n\n" + sections.map(([t, , text]) =>
-      `## ${t}\n\n` + (t === "LocalBusiness JSON-LD" ? "```json\n" + text + "\n```" : text)).join("\n\n")
-      + `\n\n---\n${DISCLAIMER}\n`;
-    const handout = h("section", { class: "card" },
-      h("div", { class: "row", style: "margin:0 0 8px;justify-content:space-between" },
-        h("h2", { style: "margin:0" }, "Paste-ready handout"), copyBtn(full, "Copy full handout")),
-      sections.map(([t, node, text]) => h("div", { class: "sec" },
-        h("header", {}, h("h3", {}, t), copyBtn(() => text)), node)));
-
+    ui.reportRoot = h("div");
+    ui.reportErr = errBox();
+    renderInto();
+    if (reportMeta.partial && session) timer = setInterval(pollReport, 1500);
     const again = h("button", { class: "btn", type: "button", onclick: () => { session = report = null; intake = emptyIntake(); intakeStep = 0; intakeErrors = {}; go("intake"); } }, "Start over");
-    return h("div", {}, hero, comps, plats, handout, h("div", { class: "row" }, again));
+    return h("div", {}, ui.reportErr, ui.reportRoot, h("div", { class: "row" }, again));
   },
 };
 
@@ -441,7 +413,7 @@ async function poll() {
   try {
     const s = await api(`/api/sessions/${id}`, "GET");
     if (state !== "questions" || session.sessionId !== id) return;
-    if (s.report) return showReport(s.report);
+    if (s.report) return showReport(s.report, { partial: s.workerStage !== "report_ready", sectionErrors: s.sectionErrors || {} });
     ui.stage.textContent = STAGES[s.workerStage] || s.workerStage;
     ui.count.textContent = `${s.evidenceCount ?? 0} sources`;
     if (s.dynamicQ2Hint) { ui.hint.textContent = s.dynamicQ2Hint; ui.hint.hidden = false; }
@@ -454,10 +426,11 @@ async function poll() {
   }
 }
 
-if (new URLSearchParams(location.search).get("fallback") === "demo") {
+const fallback = new URLSearchParams(location.search).get("fallback");
+if (fallback === "demo" || fallback === "dental") {
   document.getElementById("offline").hidden = false;
-  fetch("fallback-demo.json").then((r) => r.json()).then((j) => showReport(j.report || j))
-    .catch((e) => root.replaceChildren(h("div", { class: "err" }, "Could not load fallback-demo.json: " + e.message)));
+  fetch(`fallback-${fallback}.json`).then((r) => r.json()).then((j) => showReport(j.report || j, { offline: true }))
+    .catch((e) => root.replaceChildren(h("div", { class: "err" }, `Could not load fallback-${fallback}.json: ` + e.message)));
 } else {
   api("/api/presets", "GET").then((rows) => { presets = rows; go("intake"); }).catch(() => go("intake"));
 }
