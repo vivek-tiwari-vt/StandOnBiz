@@ -23,12 +23,24 @@ const STEP_FIELDS = [
 const STAGES = {
   scanning_competitors: "Scanning Chicago competitors", mining_reviews: "Mining reviews for friction",
   finding_platforms: "Finding trade platforms", worker_done: "Evidence collected",
-  synthesizing: "Synthesizing with Claude…", report_ready: "Report ready", error: "Error",
+  synthesizing: "Synthesizing with Claude…", synthesizing_lane: "Writing your lane",
+  synthesizing_blueprints: "Writing blueprints", report_ready: "Report ready", error: "Error",
 };
+const RAIL = [
+  ["scanning", "Scanning"],
+  ["reviews", "Reviews"],
+  ["directories", "Directories"],
+  ["lane", "Your lane"],
+  ["blueprints", "Blueprints"],
+];
 
 let state = "intake"; // intake | questions | report
 let session = null;
 let report = null;
+let reportStamp = "";
+let reportStage = "";
+let sectionErrors = {};
+let lastRailStage = "scanning_competitors";
 let timer = null;
 let ui = {};
 let presets = [];
@@ -78,6 +90,134 @@ const isHttp = (u) => { try { return new URL(u).protocol === "https:"; } catch {
 const link = (url, text) => isHttp(url)
   ? h("a", { href: url, target: "_blank", rel: "noopener" }, text || hostname(url))
   : h("span", {}, text || "");
+const TAG_CLASS = {
+  "Generalist Blur": "tag-blur",
+  "Review Friction": "tag-friction",
+  "Direct Peer": "tag-peer",
+};
+const BLUEPRINT_KEYS = [
+  ["websiteBlueprint", "Website"],
+  ["adsBlueprint", "Ads"],
+  ["searchVisibility", "Google and AI search"],
+];
+
+function sectionSkeleton(key, title) {
+  const failed = sectionErrors[key];
+  if (failed && reportStage === "report_ready") {
+    return h("section", { class: "card", "data-section": key },
+      h("h2", {}, title),
+      h("p", { class: "err", role: "alert" }, failed));
+  }
+  return h("section", {
+    class: "card section-skeleton",
+    "data-skeleton": key,
+    "aria-busy": "true",
+  }, h("h2", {}, title), h("div", { class: "skeleton-bar" }), h("div", { class: "skeleton-bar short" }),
+    failed ? h("p", { class: "err", role: "alert" }, failed) : null);
+}
+
+function laneHeroCard(d) {
+  if (!d) return sectionSkeleton("differentiation", "Your lane");
+  const ops = d.standOutOperationally || {};
+  return h("section", { class: "card lane-hero", id: "lane" },
+    h("p", { class: "before-label muted" }, "Before"),
+    h("p", { class: "before" }, d.beforeOffer || ""),
+    h("hr", { class: "lane-rule" }),
+    h("p", { class: "lane-kicker" }, "Your lane"),
+    h("p", { class: "lane" }, d.recommendedLane || ""),
+    h("p", { class: "why" }, d.whyThisWins || ""),
+    h("h3", {}, "Stop leading with"),
+    h("div", { class: "chips" }, (d.stopLeadingWith || []).map((item) => h("span", { class: "chip strike" }, item))),
+    h("table", { class: "gap-table" },
+      h("tbody", {},
+        h("tr", {}, h("th", { scope: "row" }, "Gap"), h("td", {}, ops.competitorGap || "")),
+        h("tr", {}, h("th", { scope: "row" }, "Your edge"), h("td", {}, ops.yourOperationalEdge || "")),
+        h("tr", {}, h("th", { scope: "row" }, "Proof"), h("td", {}, ops.proofToShow || "")))));
+}
+
+function tagPill(tag) {
+  const label = tag || "Untagged";
+  return h("span", { class: "tag-pill " + (TAG_CLASS[tag] || "") }, label);
+}
+
+function citedProof(item) {
+  const snippet = String(item.verbatimSnippet || "").trim();
+  return [
+    snippet ? h("blockquote", { class: "snippet" }, snippet) : h("blockquote", { class: "snippet muted" }, ""),
+    isHttp(item.sourceUrl)
+      ? h("p", { class: "source" }, link(item.sourceUrl, "Source ↗"))
+      : h("p", { class: "source muted" }, "Source unavailable"),
+  ];
+}
+
+function competitorBoard(rows) {
+  return h("section", { class: "card", id: "competitors" },
+    h("h2", {}, "Cited competitors"),
+    h("div", { class: "comp-grid" }, (rows || []).map((c) => h("article", { class: "comp-card" },
+      h("header", { class: "comp-head" },
+        h("h3", {}, c.name || ""),
+        tagPill(c.tag)),
+      h("p", { class: "domain" }, hostname(c.sourceUrl) || c.area || ""),
+      c.area ? h("p", { class: "muted" }, c.area) : null,
+      h("p", {}, h("b", {}, "Leads with: "), c.leadsWith || ""),
+      h("p", {}, h("b", {}, "Gap: "), c.gapOrReviewSignal || ""),
+      citedProof(c)))));
+}
+
+function platformList(rows) {
+  return h("section", { class: "card", id: "platforms" },
+    h("h2", {}, "Trade platforms"),
+    h("div", { class: "platform-list" }, (rows || []).map((p) => h("article", { class: "platform-row" },
+      h("h3", {}, p.name || ""),
+      h("p", {}, h("b", {}, "Why: "), p.whyItMatters || ""),
+      h("p", {}, h("b", {}, "What to publish: "), p.whatToPublish || ""),
+      citedProof(p)))));
+}
+
+function checklist(items) {
+  return h("ol", { class: "checklist" }, (items || []).map((text, i) => {
+    const id = "handout-day-" + i;
+    return h("li", {},
+      h("input", { type: "checkbox", id }),
+      h("label", { for: id }, text));
+  }));
+}
+
+function handoutPanel(d, hd) {
+  if (!hd) return sectionSkeleton("handout", "Paste-ready handout");
+  const stop = (d && d.stopLeadingWith) || [];
+  const list = (items) => h("ul", {}, (items || []).map((item) => h("li", {}, item)));
+  const bullets = (items) => (items || []).map((item) => "- " + item).join("\n");
+  const sections = [
+    ["Positioning", h("p", {}, hd.oneLinePositioning || ""), hd.oneLinePositioning || ""],
+    ["Who it is for", h("p", {}, hd.whoItIsFor || ""), hd.whoItIsFor || ""],
+    ["Stop list", list(stop), bullets(stop)],
+    ["5 phrases", list(hd.searchPhrases), bullets(hd.searchPhrases)],
+    ["Blurb", h("p", {}, hd.gbpAndHomepageBlurb || ""), hd.gbpAndHomepageBlurb || ""],
+    ["FAQs", h("div", {}, (hd.faqs || []).map((f) => h("p", {}, h("b", {}, f.q), h("br"), f.a))),
+      (hd.faqs || []).map((f) => `**${f.q}**\n${f.a}`).join("\n\n")],
+    ["JSON-LD", h("pre", {}, h("code", {}, hd.jsonLdSchema || "")), hd.jsonLdSchema || ""],
+    ["7-day checklist", checklist(hd.sevenDayActionList),
+      (hd.sevenDayActionList || []).map((item, i) => `${i + 1}. ${item}`).join("\n")],
+  ];
+  const full = () => "# Pick a Lane handout\n\n" + sections.map(([title, , text]) =>
+    `## ${title}\n\n` + (title === "JSON-LD" ? "```json\n" + text + "\n```" : text)).join("\n\n")
+    + `\n\n---\n${DISCLAIMER}\n`;
+  return h("section", { class: "card", id: "handout" },
+    h("div", { class: "row handout-head" },
+      h("h2", {}, "Paste-ready handout"), copyBtn(full, "Copy full handout")),
+    sections.map(([title, node, text]) => h("div", { class: "sec" },
+      h("header", {}, h("h3", {}, title), copyBtn(() => text)), node)),
+    h("p", { class: "muted handout-safety" }, DISCLAIMER));
+}
+
+function attachMissingSkeletons(wrap, data) {
+  for (const [key, title] of BLUEPRINT_KEYS) {
+    if (data[key]) continue;
+    if (wrap.querySelector(`[data-skeleton="${key}"], [data-section="${key}"], .skeleton-${key}`)) continue;
+    wrap.append(sectionSkeleton(key, title));
+  }
+}
 
 async function api(path, method, body) {
   const res = await fetch(path, {
@@ -104,17 +244,70 @@ function stepForField(field) {
   return idx < 0 ? 0 : idx;
 }
 
+function stopPolling() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+
+function startPolling() {
+  stopPolling();
+  timer = setInterval(poll, 1500);
+  poll();
+}
+
+function railIndex(stage) {
+  if (stage === "report_ready") return RAIL.length;
+  if (stage === "mining_reviews") return 1;
+  if (stage === "finding_platforms" || stage === "worker_done") return 2;
+  if (stage === "synthesizing" || stage === "synthesizing_lane") return 3;
+  if (stage === "synthesizing_blueprints") return 4;
+  return 0;
+}
+
+function stageRail(stage) {
+  const current = railIndex(stage);
+  const list = h("ol", { class: "stage-rail", "aria-label": "Research stages" });
+  RAIL.forEach(([, label], i) => {
+    const done = current > i || current === RAIL.length;
+    const isCurrent = current === i;
+    const mark = done ? "✓" : isCurrent ? "●" : "○";
+    list.append(h("li", {
+      class: "rail-stop" + (done ? " done" : "") + (isCurrent ? " current" : ""),
+    }, h("span", { class: "rail-mark" + (done ? " checked" : "") + (isCurrent ? " filled" : ""), "aria-hidden": "true" }, mark),
+      h("span", { class: "rail-label" }, label)));
+  });
+  return list;
+}
+
+function paintRail(stage) {
+  if (!ui.rail || !ui.rail.parentNode) return;
+  if (stage && stage !== "error") lastRailStage = stage;
+  const next = stageRail(stage === "error" ? lastRailStage : stage);
+  ui.rail.replaceWith(next);
+  ui.rail = next;
+}
+
 function go(next) {
   state = next;
-  clearInterval(timer);
+  if (next !== "questions" && next !== "report") stopPolling();
   ui = {};
   root.replaceChildren(views[state]());
   window.scrollTo(0, 0);
 }
 
 function showReport(r) {
-  if (state === "report") return;
+  const stamp = JSON.stringify({ report: r || {}, sectionErrors, reportStage });
+  if (state === "report" && stamp === reportStamp) return;
+  reportStamp = stamp;
   report = r;
+  if (state === "report") {
+    const y = window.scrollY;
+    root.replaceChildren(views.report());
+    window.scrollTo(0, y);
+    return;
+  }
   go("report");
 }
 
@@ -319,13 +512,30 @@ const views = {
 
   questions() {
     const answers = {};
-    const qs = session.questions.map((q) => {
-      const ta = h("textarea", { "aria-label": q.text });
+    const selected = { q1: [], q2: [] };
+    const qs = (session.questions || []).map((q) => {
+      const ta = h("textarea", { "aria-label": q.text, maxlength: "500" });
       answers[q.id] = ta;
-      const chips = h("div", { class: "chips" }, q.chips.map((c) => h("button", {
-        class: "chip", type: "button",
-        onclick: () => { ta.value = ta.value.trim() ? ta.value.trim().replace(/,$/, "") + ", " + c : c; ta.focus(); },
-      }, c)));
+      const chips = h("div", { class: "chips" }, (q.chips || []).map((c) => {
+        const btn = h("button", { class: "chip", type: "button", "aria-pressed": "false" }, c);
+        btn.addEventListener("click", () => {
+          const list = selected[q.id] || (selected[q.id] = []);
+          const idx = list.indexOf(c);
+          if (idx >= 0) {
+            list.splice(idx, 1);
+            btn.classList.remove("on", "strike");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            list.push(c);
+            btn.classList.add("on");
+            if (q.id === "q1") btn.classList.add("strike");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          ta.value = list.join(", ");
+          ta.focus();
+        });
+        return btn;
+      }));
       const box = h("div", { class: "q" }, h("p", {}, h("strong", {}, q.text)), chips, ta);
       if (q.id === "q2") box.append((ui.hint = h("div", { class: "hint", hidden: "" })));
       return box;
@@ -336,121 +546,109 @@ const views = {
       btn.disabled = true;
       btn.textContent = "Synthesizing with Claude…";
       setErr(err, "");
+      startPolling();
       try {
         const r = await api(`/api/sessions/${session.sessionId}/complete`, "POST",
           { answers: { q1: answers.q1.value, q2: answers.q2.value } });
-        showReport(r.report);
+        const latest = await api(`/api/sessions/${session.sessionId}`, "GET");
+        reportStage = latest.workerStage || "report_ready";
+        sectionErrors = latest.sectionErrors || {};
+        showReport(latest.report || r.report);
       } catch (e) {
-        btn.disabled = false;
-        btn.textContent = "Build my lane";
-        setErr(err, "Synthesis failed: " + e.message);
+        if (state === "questions") {
+          btn.disabled = false;
+          btn.textContent = "Build my lane";
+          setErr(err, "Synthesis failed: " + e.message);
+        }
       }
     });
-    ui.stage = h("span", { class: "stage" });
-    ui.count = h("span", { class: "muted" });
-    ui.list = h("ul", { class: "ticker" });
+    ui.rail = stageRail((session && session.workerStage) || "scanning_competitors");
+    ui.counters = h("p", { class: "research-counters", "aria-live": "polite" }, "0 competitors · 0 reviews · 0 directories");
+    ui.list = h("ul", { class: "ticker research-log", "aria-live": "polite" });
     ui.err = errBox();
-    timer = setInterval(poll, 1500);
-    poll();
-    return h("div", { class: "cols" },
-      h("section", { class: "card" }, h("h2", {}, "Two questions"), qs, h("div", { class: "row" }, btn), err),
-      h("section", { class: "card" }, h("h2", {}, "Live evidence"),
-        h("div", {}, ui.stage, " · ", ui.count), ui.list, ui.err));
+    lastRailStage = (session && session.workerStage) || "scanning_competitors";
+    startPolling();
+    return h("div", { class: "research-view" },
+      ui.rail,
+      h("div", { class: "research-cols" },
+        h("section", { class: "card follow-ups" }, h("h2", {}, "Two questions"), qs, h("div", { class: "row" }, btn), err),
+        h("section", { class: "card research-log-card" },
+          h("h2", {}, "Research log"),
+          ui.counters, ui.list, ui.err)));
   },
 
   report() {
-    const d = report.differentiation, hd = report.handout;
-    const ops = d.standOutOperationally;
-    const hero = h("section", { class: "card" },
-      h("div", { class: "hero" },
-        h("div", {}, h("h3", {}, "Today"), h("div", { class: "before" }, d.beforeOffer)),
-        h("div", { class: "arrow", "aria-hidden": "true" }, "→"),
-        h("div", {}, h("h3", {}, "Your lane"), h("div", { class: "lane" }, d.recommendedLane))),
-      h("p", {}, d.whyThisWins),
-      h("div", {}, h("h3", {}, "Stop leading with"),
-        h("div", { class: "chips" }, (d.stopLeadingWith || []).map((s) => h("span", { class: "chip strike" }, s)))),
-      h("div", { class: "ops" },
-        [["Competitor gap", ops.competitorGap], ["Your operational edge", ops.yourOperationalEdge],
-          ["Proof to show", ops.proofToShow]].map(([l, t]) => h("div", {}, h("b", {}, l), t))));
-
-    const evidence = (x) => [h("blockquote", {}, x.verbatimSnippet), h("div", {}, link(x.sourceUrl, x.sourceTitle || hostname(x.sourceUrl)))];
-    const comps = h("section", { class: "card" }, h("h2", {}, "Cited competitors gap"),
-      h("div", { class: "cards" }, (report.competitors || []).map((c) => h("div", { class: "card" },
-        h("h3", {}, c.name, h("span", { class: "badge" + (c.tag === "Review Friction" ? " review" : "") }, c.tag)),
-        h("div", { class: "muted" }, c.area),
-        h("p", {}, h("b", {}, "Leads with: "), c.leadsWith),
-        h("p", {}, h("b", {}, "Gap / signal: "), c.gapOrReviewSignal),
-        evidence(c)))));
-    const plats = h("section", { class: "card" }, h("h2", {}, "Trade platforms"),
-      h("div", { class: "cards" }, (report.platforms || []).map((p) => h("div", { class: "card" },
-        h("h3", {}, p.name),
-        h("p", {}, h("b", {}, "Why it matters: "), p.whyItMatters),
-        h("p", {}, h("b", {}, "Publish: "), p.whatToPublish),
-        evidence(p)))));
-
-    const list = (a, tag = "ul") => h(tag, {}, (a || []).map((x) => h("li", {}, x)));
-    const bullets = (a) => (a || []).map((x) => "- " + x).join("\n");
-    const sections = [
-      ["One-line positioning", h("p", {}, hd.oneLinePositioning), hd.oneLinePositioning],
-      ["Who it's for", h("p", {}, hd.whoItIsFor), hd.whoItIsFor],
-      ["Stop leading with", list(d.stopLeadingWith), bullets(d.stopLeadingWith)],
-      ["5 search phrases", list(hd.searchPhrases), bullets(hd.searchPhrases)],
-      ["GBP / homepage blurb", h("p", {}, hd.gbpAndHomepageBlurb), hd.gbpAndHomepageBlurb],
-      ["3 FAQs", h("div", {}, (hd.faqs || []).map((f) => h("p", {}, h("b", {}, f.q), h("br"), f.a))),
-        (hd.faqs || []).map((f) => `**${f.q}**\n${f.a}`).join("\n\n")],
-      ["LocalBusiness JSON-LD", h("pre", {}, h("code", {}, hd.jsonLdSchema)), hd.jsonLdSchema],
-      ["7-day checklist", list(hd.sevenDayActionList, "ol"),
-        (hd.sevenDayActionList || []).map((x, i) => `${i + 1}. ${x}`).join("\n")],
-    ];
-    const full = () => "# Pick a Lane handout\n\n" + sections.map(([t, , text]) =>
-      `## ${t}\n\n` + (t === "LocalBusiness JSON-LD" ? "```json\n" + text + "\n```" : text)).join("\n\n")
-      + `\n\n---\n${DISCLAIMER}\n`;
-    const handout = h("section", { class: "card" },
-      h("div", { class: "row", style: "margin:0 0 8px;justify-content:space-between" },
-        h("h2", { style: "margin:0" }, "Paste-ready handout"), copyBtn(full, "Copy full handout")),
-      sections.map(([t, node, text]) => h("div", { class: "sec" },
-        h("header", {}, h("h3", {}, t), copyBtn(() => text)), node)));
-
+    const data = report || {};
+    const d = data.differentiation;
+    const hd = data.handout;
+    const wrap = h("div", { class: "report" },
+      laneHeroCard(d),
+      data.competitors ? competitorBoard(data.competitors) : sectionSkeleton("competitors", "Cited competitors"),
+      data.platforms ? platformList(data.platforms) : sectionSkeleton("platforms", "Trade platforms"),
+      handoutPanel(d, hd));
+    attachMissingSkeletons(wrap, data);
     const again = h("button", { class: "btn", type: "button", onclick: () => { session = report = null; intake = emptyIntake(); intakeStep = 0; intakeErrors = {}; go("intake"); } }, "Start over");
-    return h("div", {}, hero, comps, plats, handout, h("div", { class: "row" }, again));
+    wrap.append(h("div", { class: "row" }, again));
+    return wrap;
   },
 };
 
 function copyBtn(getText, label = "Copy") {
+  const live = h("span", { class: "sr-only", "aria-live": "polite" });
   const b = h("button", { class: "btn small", type: "button" }, label);
   b.addEventListener("click", async () => {
-    const text = getText();
+    const text = String(typeof getText === "function" ? getText() : getText || "");
+    let copied = false;
     try {
       await navigator.clipboard.writeText(text);
+      copied = true;
     } catch {
-      const ta = h("textarea", { style: "position:fixed;opacity:0" });
+      copied = false;
+    }
+    if (!copied) {
+      const ta = h("textarea", { style: "position:fixed;left:-9999px;top:0;opacity:0", "aria-hidden": "true" });
       ta.value = text;
       document.body.append(ta);
+      ta.focus();
       ta.select();
-      document.execCommand("copy");
+      try { document.execCommand("copy"); } catch { /* fallback already attempted */ }
       ta.remove();
     }
     b.textContent = "Copied";
-    setTimeout(() => (b.textContent = label), 1500);
+    live.textContent = "Copied";
+    setTimeout(() => { b.textContent = label; live.textContent = ""; }, 1500);
   });
-  return b;
+  return h("span", { class: "copy-wrap" }, b, live);
 }
 
 async function poll() {
+  if (!session) return;
   const id = session.sessionId;
   try {
     const s = await api(`/api/sessions/${id}`, "GET");
-    if (state !== "questions" || session.sessionId !== id) return;
-    if (s.report) return showReport(s.report);
-    ui.stage.textContent = STAGES[s.workerStage] || s.workerStage;
-    ui.count.textContent = `${s.evidenceCount ?? 0} sources`;
-    if (s.dynamicQ2Hint) { ui.hint.textContent = s.dynamicQ2Hint; ui.hint.hidden = false; }
-    ui.list.replaceChildren(...(s.liveTicker || []).slice().reverse().map((t) => h("li", {},
-      h("span", { class: "badge " + t.kind, style: "margin:0 6px 0 0" }, t.kind),
-      link(t.sourceUrl, t.label), " ", h("span", { class: "muted" }, hostname(t.sourceUrl)))));
-    setErr(ui.err, s.workerStage === "error" ? s.error || "Backend reported an error." : "");
+    if (!session || session.sessionId !== id) return;
+    if (state !== "questions" && state !== "report") return;
+    if (state === "questions") {
+      paintRail(s.workerStage);
+      const kinds = s.evidenceByKind || {};
+      if (ui.counters) {
+        ui.counters.textContent = `${kinds.competitor ?? 0} competitors · ${kinds.review ?? 0} reviews · ${kinds.platform ?? 0} directories`;
+      }
+      if (s.dynamicQ2Hint && ui.hint) { ui.hint.textContent = s.dynamicQ2Hint; ui.hint.hidden = false; }
+      if (ui.list) {
+        ui.list.replaceChildren(...(s.liveTicker || []).slice().reverse().map((t) => h("li", {},
+          h("span", { class: "badge " + (t.kind || ""), style: "margin:0 6px 0 0" }, t.kind || "source"),
+          link(t.sourceUrl, t.label), " ",
+          h("span", { class: "domain" }, t.domain || hostname(t.sourceUrl)))));
+      }
+      if (ui.err) setErr(ui.err, s.workerStage === "error" ? s.error || "Backend reported an error." : "");
+    }
+    reportStage = s.workerStage || "";
+    sectionErrors = s.sectionErrors || {};
+    if (s.report) showReport(s.report);
+    if (s.workerStage === "report_ready" || (s.workerStage === "error" && !s.report)) stopPolling();
   } catch (e) {
-    if (state === "questions") setErr(ui.err, "Lost contact with the backend: " + e.message);
+    if (state === "questions" && ui.err) setErr(ui.err, "Lost contact with the backend: " + e.message);
   }
 }
 
