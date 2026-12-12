@@ -487,7 +487,7 @@ def arr(item: dict, n: int | None = None) -> dict:
 
 
 def obj(**props) -> dict:
-    return {"type": "object", "properties": props, "required": list(props)}
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
 REPORT_TOOL = {
@@ -591,9 +591,15 @@ def evidence_block(s: dict) -> str:
         for e in s["evidence"])
 
 
+def strict_schema(x):  # strict tools reject minItems/maxItems other than 0/1; counts stay in the prompt and enforce_* trims
+    if isinstance(x, dict):
+        return {k: strict_schema(v) for k, v in x.items() if not (k in ("minItems", "maxItems") and v not in (0, 1))}
+    return [strict_schema(v) for v in x] if isinstance(x, list) else x
+
+
 def call(tool: dict, prompt: str, label: str) -> dict:
     t0 = time.time()
-    r = claude_client().messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[tool],
+    r = claude_client().messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[{**strict_schema(tool), "strict": True}],  # strict: without it Claude sometimes omitted a required field (handout) -> 502
                                messages=[{"role": "user", "content": prompt}])
     print(f"{label}: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens} seconds={time.time() - t0:.1f}", flush=True)
     if r.stop_reason == "max_tokens":
