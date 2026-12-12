@@ -1,57 +1,196 @@
-# Pick a Lane — LOCKED CONTRACT (both workers build to this exactly)
+# Pick a Lane: API contract v2
 
-Worktree: /Users/vivektiwari-nexus3/claudeXtavily/.claude/worktrees/pick-a-lane-mvp-31b487
-PRD (reference only, not in worktree): /Users/vivektiwari-nexus3/claudeXtavily/prd_pick_a_lane_3pm_sprint_edition.md
-Run: `uv run uvicorn backend.app:app --port 8787` from worktree root (or `uv run backend/app.py`). Backend serves frontend/ statically at `/` (same origin, no CORS). API under `/api`.
+The single source for payload shapes. Product rules live in `PRD_Pick_a_Lane.md`. Where this file and the PRD disagree, this file wins for shapes, and the PRD wins for positioning logic.
 
-## POST /api/sessions   (<300ms, kicks off background Tavily worker)
-Request:  { businessName, trade, chicagoArea, currentOffer, pain, suspectedSpecialty }   (all strings)
-Response: { sessionId, workerStage: "scanning_competitors", questions: [ {id:"q1", text, chips:[str,...]}, {id:"q2", text, chips:[str,...]} ] }
-Questions are deterministic, trade-aware (keyword match on trade/specialty; boat/marine, dental, generic fallback). No LLM call here.
-  q1 = Focus & sacrifice: which broad services stop leading on page one + emergency/same-week vs scheduled.
-  q2 = Proof & edge vs competitors: what proof can you show (before/after photos, same-day triage, upfront flat-rate scope, years/licenses).
+v2 replaces the v1 6-field intake with the owner flow: **location (≤3-mile radius) → main business → services offered → specialty**. It adds three blueprints to the report: website, ads, and Google + AI search.
 
-## GET /api/sessions/{id}   (frontend polls every 1500ms)
-Response: {
-  sessionId,
-  workerStage: "scanning_competitors" | "mining_reviews" | "finding_platforms" | "worker_done" | "synthesizing" | "report_ready" | "error",
-  evidenceCount: number,
-  liveTicker: [ { label, sourceUrl, kind: "competitor"|"review"|"platform" } ],   // appended as EACH search returns
-  dynamicQ2Hint?: string,       // e.g. "Nearby shops: X mixes charters + repair" once competitor results land
-  report?: PickALaneReport,     // present when workerStage == "report_ready"
-  error?: string
+Run: `uv run uvicorn backend.app:app --port 8787` from the repo root. The backend serves `frontend/` at `/` (same origin, no CORS) and the API under `/api`.
+
+## Product copy rules (all surfaces)
+
+- Recommendations are "based on what nearby competitors, public reviews and trade directories show". **Never** write "based on other clients' experience": we have no client data. Write that claim only once real outcome data exists.
+- The safety line is visible on every screen and is the last line of every copy-all: `Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement.`
+- No prices, budgets in dollars, ranking promises, or invented statistics in generated text.
+
+---
+
+## 1. `GET /api/presets`
+
+Shared demo presets, so the frontend and backend never drift.
+
+```json
+[
+  {
+    "id": "boat",
+    "label": "Chicago boat generalist → hull holes & gelcoat",
+    "intake": {
+      "businessName": "Lakefront Captain & Fiberglass",
+      "websiteUrl": null,
+      "location": { "area": "Burnham Harbor, South Loop, Chicago", "zip": "60605" },
+      "radiusMiles": 3,
+      "trade": "Boat repair and marine services",
+      "services": ["Captaining", "Charters", "Fiberglass repair", "Gelcoat repair", "Detailing"],
+      "specialty": "Fixing hull holes and gelcoat damage"
+    }
+  },
+  {
+    "id": "dental",
+    "label": "Lincoln Park dentist → TMJ / jaw pain",
+    "intake": {
+      "businessName": "Lincoln Park Family Dental",
+      "websiteUrl": null,
+      "location": { "area": "Lincoln Park, Chicago", "zip": "60614" },
+      "radiusMiles": 2,
+      "trade": "General dentistry",
+      "services": ["Cleanings", "Fillings", "Whitening", "Crowns", "TMJ treatment"],
+      "specialty": "TMJ and jaw pain relief"
+    }
+  }
+]
+```
+
+## 2. `POST /api/sessions`
+
+The intake is asked one question at a time in the UI and sent once, after the last answer. The response returns in under 300 ms. The Tavily worker starts in the background.
+
+Request `IntakeV2`, validated server-side (FastAPI/pydantic, 422 on failure):
+
+| field | type | rule |
+|---|---|---|
+| `businessName` | string | 1–80 chars, trimmed |
+| `websiteUrl` | string \| null | optional; must start `http://` or `https://`; ≤200 chars |
+| `location.area` | string | 2–80 chars (neighborhood, street or landmark) |
+| `location.zip` | string \| null | optional; `^\d{5}$` |
+| `radiusMiles` | int | 1, 2 or 3 (product rule: 3 miles at most) |
+| `trade` | string | 2–60 chars: the main business |
+| `services` | string[] | 1–12 items, each 2–60 chars, deduped case-insensitively |
+| `specialty` | string | 2–120 chars: the one thing they want to be known for |
+
+Response `200`:
+```json
+{
+  "sessionId": "a1b2c3d4e5f6",
+  "workerStage": "scanning_competitors",
+  "questions": [
+    { "id": "q1", "text": "Which of your services will you stop leading with on your homepage and ads?", "chips": ["Captaining", "Charters", "Detailing"] },
+    { "id": "q2", "text": "What proof can you show that nearby shops can't?", "chips": ["Before/after photos", "Same-day photo triage", "Written scope before work", "Years / licenses / insurance"] }
+  ]
 }
-404 if unknown id.
+```
+- `q1.chips` = the intake `services` minus anything matching `specialty`. The owner picks what to drop.
+- `q2.chips` are trade-aware (boat, dental or generic), as in v1.
 
-## POST /api/sessions/{id}/complete
-Request:  { answers: { q1: string, q2: string } }
-Action: await background worker, set stage "synthesizing", ONE Claude call (forced tool_use, input_schema = report shape), set stage "report_ready".
-Response: { report: PickALaneReport }   (frontend should also tolerate falling back to polling GET if this request is slow)
+Response `422` (FastAPI default): `{ "detail": [ { "loc": ["body","radiusMiles"], "msg": "...", "type": "..." } ] }`. The frontend shows `msg` under the matching question.
 
-## PickALaneReport
+## 3. `GET /api/sessions/{id}`, polled every 1500 ms
+
+```json
+{
+  "sessionId": "a1b2c3d4e5f6",
+  "workerStage": "scanning_competitors | mining_reviews | finding_platforms | worker_done | synthesizing_lane | synthesizing_blueprints | report_ready | error",
+  "evidenceCount": 14,
+  "evidenceByKind": { "competitor": 6, "review": 4, "platform": 4 },
+  "liveTicker": [ { "label": "Fiber Glass Boat Repair chicago.com", "sourceUrl": "https://...", "kind": "competitor", "domain": "fiberglassboatrepairchicago.com" } ],
+  "dynamicQ2Hint": "Nearby: Marine Gelcoat Repair; Skyway Yacht Works",
+  "evidence": [ { "id": "E1", "kind": "competitor", "url": "https://...", "title": "...", "content": "..." } ],
+  "report": null,
+  "error": null
+}
+```
+- `liveTicker` grows as each search returns, not after all of them finish.
+- **Progressive report.** Once `synthesizing_blueprints` starts, `report` holds the lane part (`differentiation`, `competitors`, `platforms`, `handout`), so the UI can render it. `websiteBlueprint`, `adsBlueprint` and `searchVisibility` are added at `report_ready`. The UI shows a skeleton for any missing key.
+- `404` means an unknown id.
+
+## 4. `POST /api/sessions/{id}/complete`
+
+Request: `{ "answers": { "q1": "string ≤500", "q2": "string ≤500" } }`
+
+The server awaits the worker and then synthesizes in two stages:
+1. `synthesizing_lane`: Claude call A returns `differentiation`, `competitors`, `platforms` and `handout`. Citations are filled server-side.
+2. `synthesizing_blueprints`: Claude calls B (`websiteBlueprint`) and C (`adsBlueprint` + `searchVisibility`) run **in parallel**. Each receives call A's `recommendedLane` and `stopLeadingWith`, so they agree with it.
+
+Response `200`: `{ "report": PickALaneReportV2 }`. The call is idempotent once ready.
+Response `502`: `{ "detail": "plain-language error" }`. A failed synthesis can be retried by calling again. Only a worker failure is final.
+
+## 5. `PickALaneReportV2`
+
+Limits marked ✂ are enforced server-side. Items over the limit are dropped, not truncated mid-word.
+
+```json
 {
   "differentiation": {
-    "beforeOffer": str, "recommendedLane": str, "whyThisWins": str,
-    "stopLeadingWith": [str],
-    "standOutOperationally": { "competitorGap": str, "yourOperationalEdge": str, "proofToShow": str }
+    "beforeOffer": "Captaining, charters, and fiberglass on one page",
+    "recommendedLane": "Emergency hull-hole and gelcoat repair at Burnham Harbor",
+    "whyThisWins": "…",
+    "stopLeadingWith": ["Charters", "Captaining", "Detailing"],
+    "standOutOperationally": { "competitorGap": "…", "yourOperationalEdge": "…", "proofToShow": "…" }
   },
-  "competitors": [ { "name", "area", "leadsWith", "gapOrReviewSignal",
-                     "tag": "Generalist Blur" | "Review Friction" | "Direct Peer",
-                     "sourceTitle", "sourceUrl", "verbatimSnippet" } ],          // 3-6 items
-  "platforms":   [ { "name", "whyItMatters", "whatToPublish",
-                     "sourceTitle", "sourceUrl", "verbatimSnippet" } ],          // 3-5 items
+  "competitors": [
+    { "name": "Marine Gelcoat Repair", "area": "Chicago", "leadsWith": "…", "gapOrReviewSignal": "…",
+      "tag": "Generalist Blur | Review Friction | Direct Peer",
+      "sourceTitle": "…", "sourceUrl": "https://…", "verbatimSnippet": "exact Tavily substring ≤280" }
+  ],
+  "platforms": [
+    { "name": "Google Business Profile", "whyItMatters": "…", "whatToPublish": "…",
+      "sourceTitle": "…", "sourceUrl": "https://…", "verbatimSnippet": "…" }
+  ],
   "handout": {
-    "oneLinePositioning": str, "whoItIsFor": str,
-    "searchPhrases": [str x5], "gbpAndHomepageBlurb": str,
-    "faqs": [ {"q","a"} x3 ], "jsonLdSchema": str (pretty JSON string of schema.org LocalBusiness),
-    "sevenDayActionList": [str x7], "disclaimer": str
+    "oneLinePositioning": "…", "whoItIsFor": "…",
+    "searchPhrases": ["×5"], "gbpAndHomepageBlurb": "…",
+    "faqs": [ { "q": "…", "a": "…" } ],
+    "jsonLdSchema": "{ pretty JSON string, schema.org LocalBusiness, must JSON.parse }",
+    "sevenDayActionList": ["Day 1: …", "… ×7"],
+    "disclaimer": "<safety line, set by server>"
+  },
+  "websiteBlueprint": {
+    "hero": { "headline": "≤70 ✂", "subhead": "≤160 ✂", "primaryCta": "≤25 ✂", "secondaryCta": "≤25 ✂" },
+    "sections": [
+      { "id": "proof", "title": "≤60", "purpose": "why this section exists, one line", "copy": "paste-ready, ≤600" }
+    ],
+    "servicePages": [ { "slug": "hull-hole-repair", "title": "…", "targetPhrase": "one of handout.searchPhrases", "outline": ["H2 …", "H2 …"] } ],
+    "trustSignals": ["Before/after photo grid labeled by harbor", "…"],
+    "removeFromHomepage": ["Charter booking widget", "…"],
+    "navigation": ["Hull & gelcoat repair", "Photo triage", "Our work", "Contact"]
+  },
+  "adsBlueprint": {
+    "googleSearch": {
+      "campaignName": "Hull & gelcoat repair, 3 mi",
+      "geoTarget": "3-mile radius around 60605",
+      "keywords": [ { "phrase": "fiberglass hull repair chicago", "match": "phrase | exact" } ],
+      "negativeKeywords": ["charter", "rental", "diy", "jobs"],
+      "headlines": ["≤30 chars ✂, 5–10 items"],
+      "descriptions": ["≤90 chars ✂, 2–4 items"],
+      "landingPage": "/hull-hole-repair"
+    },
+    "meta": {
+      "audience": "plain-language targeting description",
+      "geoRadiusMiles": 3,
+      "primaryText": "≤125 ✂",
+      "headline": "≤40 ✂",
+      "creativeIdea": "what the image or video shows",
+      "cta": "Send Message | Call Now | Learn More | Get Quote"
+    },
+    "testPlan": ["Week 1: …", "Week 2: …"]
+  },
+  "searchVisibility": {
+    "googleBusinessProfile": {
+      "primaryCategory": "Boat repair shop",
+      "secondaryCategories": ["…"],
+      "description": "≤750 ✂",
+      "services": ["…"],
+      "postIdeas": ["…×3"]
+    },
+    "aiSearchAnswers": [
+      { "question": "Who fixes a hole in a fiberglass boat hull near Burnham Harbor?", "answer": "≤320, written to be quoted verbatim by AI search" }
+    ],
+    "reviewAsk": "one paste-ready text the owner sends after a job, nudging specialty keywords",
+    "citationsToEarn": [ { "name": "BoatPlanet Chicago", "why": "…", "sourceUrl": "https://… (platform evidence only)" } ]
   }
 }
-CITATION RULE: sourceUrl / sourceTitle / verbatimSnippet are filled by the BACKEND from Tavily results (Claude returns an evidenceId per item; unknown ids are dropped). verbatimSnippet is an exact substring of Tavily content (<=280 chars). Every sourceUrl is https and came from Tavily.
+```
 
-DISCLAIMER (exact, frontend constant always visible + backend overwrites handout.disclaimer):
-"Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
+**Citation rule (unchanged).** Claude never writes URLs or quotes. Items return `evidenceId`. The backend fills `sourceUrl`, `sourceTitle` and `verbatimSnippet` from Tavily evidence and drops unknown or wrong-kind ids. `competitors` may cite `competitor` or `review` evidence. `platforms` and `searchVisibility.citationsToEarn` may cite only `platform` evidence.
 
-## Presets (frontend buttons, fictional business names)
-Boat (primary): businessName "Lakefront Captain & Fiberglass", trade "Marine services / boat repair", chicagoArea "Burnham Harbor, South Loop", currentOffer "Captaining, charters, and fiberglass", pain "Ads for charters bring low-margin tire-kickers; repair calls are the profitable ones", suspectedSpecialty "Fixing hull holes and gelcoat"
-Dentist (backup): businessName "Lincoln Park Family Dental", trade "General dentist", chicagoArea "Lincoln Park", currentOffer "Cleanings, fillings, whitening, crowns", pain "Competing on cleanings with every chain office on Clark St", suspectedSpecialty "TMJ / jaw pain relief"
+## 6. Fallback snapshots
+
+`?fallback=demo` loads `frontend/fallback-demo.json` and `?fallback=dental` loads `frontend/fallback-dental.json`. Each is a full v2 report captured from a real live run and never hand-written. These pages make no API calls.

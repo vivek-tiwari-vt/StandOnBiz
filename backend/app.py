@@ -12,7 +12,7 @@ from anthropic import Anthropic
 from dotenv import find_dotenv, load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from tavily import TavilyClient
 
 load_dotenv(find_dotenv(usecwd=True))
@@ -62,40 +62,166 @@ def explain(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-class NewSession(BaseModel):
+class Location(BaseModel):
+    area: str
+    zip: str | None = None
+
+    @field_validator("area")
+    @classmethod
+    def clean_area(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not 2 <= len(cleaned) <= 80:
+            raise ValueError("Location must be 2 to 80 characters")
+        return cleaned
+
+    @field_validator("zip")
+    @classmethod
+    def clean_zip(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not re.fullmatch(r"\d{5}", cleaned):
+            raise ValueError("ZIP must be 5 digits")
+        return cleaned
+
+
+class IntakeV2(BaseModel):
     businessName: str
+    websiteUrl: str | None = None
+    location: Location
+    radiusMiles: int = Field(ge=1, le=3)
     trade: str
-    chicagoArea: str
-    currentOffer: str
-    pain: str
-    suspectedSpecialty: str
+    services: list[str]
+    specialty: str
+
+    @field_validator("businessName")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not 1 <= len(cleaned) <= 80:
+            raise ValueError("Business name must be 1 to 80 characters")
+        return cleaned
+
+    @field_validator("websiteUrl")
+    @classmethod
+    def clean_website(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if len(cleaned) > 200 or not cleaned.startswith(("http://", "https://")):
+            raise ValueError("Website must start with http:// or https://")
+        return cleaned
+
+    @field_validator("trade")
+    @classmethod
+    def clean_trade(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not 2 <= len(cleaned) <= 60:
+            raise ValueError("Main business must be 2 to 60 characters")
+        return cleaned
+
+    @field_validator("specialty")
+    @classmethod
+    def clean_specialty(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not 2 <= len(cleaned) <= 120:
+            raise ValueError("Specialty must be 2 to 120 characters")
+        return cleaned
+
+    @field_validator("services")
+    @classmethod
+    def clean_services(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            text = " ".join(str(item).split())
+            if not text:
+                continue
+            if not 2 <= len(text) <= 60:
+                raise ValueError("Each service must be 2 to 60 characters")
+            key = text.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            cleaned.append(text)
+        if not 1 <= len(cleaned) <= 12:
+            raise ValueError("Add 1 to 12 services")
+        return cleaned
 
 
 class Complete(BaseModel):
     answers: dict[str, str]
 
 
-def make_questions(s: NewSession) -> list[dict]:
-    kind = lane(f"{s.trade} {s.suspectedSpecialty}")
+PRESETS = [
+    {
+        "id": "boat",
+        "label": "Chicago boat generalist → hull holes & gelcoat",
+        "intake": {
+            "businessName": "Lakefront Captain & Fiberglass",
+            "websiteUrl": None,
+            "location": {"area": "Burnham Harbor, South Loop, Chicago", "zip": "60605"},
+            "radiusMiles": 3,
+            "trade": "Boat repair and marine services",
+            "services": ["Captaining", "Charters", "Fiberglass repair", "Gelcoat repair", "Detailing"],
+            "specialty": "Fixing hull holes and gelcoat damage",
+        },
+    },
+    {
+        "id": "dental",
+        "label": "Lincoln Park dentist → TMJ / jaw pain",
+        "intake": {
+            "businessName": "Lincoln Park Family Dental",
+            "websiteUrl": None,
+            "location": {"area": "Lincoln Park, Chicago", "zip": "60614"},
+            "radiusMiles": 2,
+            "trade": "General dentistry",
+            "services": ["Cleanings", "Fillings", "Whitening", "Crowns", "TMJ treatment"],
+            "specialty": "TMJ and jaw pain relief",
+        },
+    },
+]
+
+
+def specialty_match(service: str, specialty: str) -> bool:
+    left, right = service.lower(), specialty.lower()
+    if left in right or right in left:
+        return True
+    tokens = [token for token in re.findall(r"[a-z0-9]+", right) if len(token) >= 3 and token != "and"]
+    if any(token in left for token in tokens):
+        return True
+    if re.search(r"hull|gelcoat|hole", right) and re.search(r"fiberglass|hull|gelcoat|hole", left):
+        return True
+    if re.search(r"tmj|jaw", right) and re.search(r"tmj|jaw|tmd", left):
+        return True
+    return False
+
+
+def make_questions(intake: IntakeV2) -> list[dict]:
+    kind = lane(f"{intake.trade} {intake.specialty}")
+    drop_chips = [service for service in intake.services if not specialty_match(service, intake.specialty)]
     if kind == "boat":
-        q1 = ("Which broad services should stop leading your page one (charters, captaining, general work), "
-              "and is your specialty emergency/same-week work or scheduled?",
-              ["Drop charters and captaining from page one", "Emergency / same-week repair only", "Scheduled seasonal work too"])
-        q2 = ("What proof can you show that a nearby shop can't?",
-              ["Before/after hull photos", "Same-day dockside photo triage", "Written scope before haul-out", "Years / licenses / insurance"])
+        q2_chips = ["Before/after photos", "Same-day photo triage", "Written scope before work", "Years / licenses / insurance"]
     elif kind == "dental":
-        q1 = ("Which broad services should stop leading your page one (cleanings, whitening), "
-              "and is your specialty urgent same-week care or scheduled?",
-              ["Drop whitening and cleaning ads", "Same-week pain appointments", "Scheduled consults only"])
-        q2 = ("What proof can you show that a chain office can't?",
-              ["Before/after case results", "45-minute root-cause consult", "Upfront flat-rate pricing", "Years / credentials / training"])
+        q2_chips = ["Before/after case results", "45-minute root-cause consult", "Upfront flat-rate pricing", "Years / credentials / training"]
     else:
-        q1 = (f"Which broad services should stop leading your page one, and is your specialty ({s.suspectedSpecialty}) "
-              "emergency/same-week work or scheduled?",
-              ["Drop the generic services", "Emergency / same-week only", "Scheduled work too"])
-        q2 = ("What proof can you show that nearby competitors can't?",
-              ["Before/after photos", "Same-day triage", "Upfront flat-rate scope", "Years / licenses / insurance"])
-    return [{"id": "q1", "text": q1[0], "chips": q1[1]}, {"id": "q2", "text": q2[0], "chips": q2[1]}]
+        q2_chips = ["Before/after photos", "Same-day triage", "Upfront flat-rate scope", "Years / licenses / insurance"]
+    return [
+        {
+            "id": "q1",
+            "text": "Which of your services will you stop leading with on your homepage and ads?",
+            "chips": drop_chips,
+        },
+        {
+            "id": "q2",
+            "text": "What proof can you show that nearby shops can't?",
+            "chips": q2_chips,
+        },
+    ]
 
 
 BOAT = r"boat|marine|hull|marina|yacht|fiberglass"
@@ -107,6 +233,7 @@ SITES = {  # lane -> (review/forum domains, platform domains)
     "generic": (["yelp.com", "reddit.com"], ["yelp.com", "angi.com", "thumbtack.com", "bbb.org"]),
 }
 NOT_COMPETITORS = {d for pair in SITES.values() for ds in pair for d in ds} | {"support.google.com"}
+EDITORIAL = {"goodoldboat.com", "boatgenesis.com", "betterboat.com"}
 
 
 def lane(text: str) -> str:
@@ -114,13 +241,15 @@ def lane(text: str) -> str:
 
 
 def domain(url: str) -> str:
-    return urlparse(url).netloc.lower().removeprefix("www.")
+    return urlparse(url).netloc.lower().removeprefix("www.").removeprefix("m.")
 
 
 def is_competitor(r: dict) -> bool:
     d = domain(r["url"])
-    return not any(d == x or d.endswith("." + x) for x in NOT_COMPETITORS) \
-        and not re.search(r"how[- ]to|/blog/|steps", f"{r['url']} {r.get('title', '')}".lower())
+    blob = f"{r['url']} {r.get('title', '')}".lower()
+    blocked = NOT_COMPETITORS | EDITORIAL
+    return not any(d == x or d.endswith("." + x) for x in blocked) \
+        and not re.search(r"how[- ]to|how much|/blogs?/|/news/|repair tips|\bdiy\b|steps|illustrated|forum", blob)
 
 
 def chicago_platform(r: dict) -> bool:
@@ -130,13 +259,34 @@ def chicago_platform(r: dict) -> bool:
     return True
 
 
+def evidence_by_kind(evidence: list[dict]) -> dict[str, int]:
+    counts = {"competitor": 0, "review": 0, "platform": 0}
+    for item in evidence:
+        kind = item.get("kind")
+        if kind in counts:
+            counts[kind] += 1
+    return counts
+
+
+def review_domain(url: str, review_sites: list[str]) -> bool:
+    host = domain(url)
+    return any(host == site or host.endswith("." + site) for site in review_sites)
+
+
 async def worker(s: dict) -> None:
     b = s["business"]
-    specialty, trade, area = b["suspectedSpecialty"], b["trade"], b["chicagoArea"]
+    specialty, trade = b["specialty"], b["trade"]
+    area = b["location"]["area"]
+    zip_code = b["location"].get("zip") or ""
     review_sites, platform_sites = SITES[lane(f"{trade} {specialty}")]
-    done, total = 0, 4
+    done = 0
+    searches_used = 0
 
     async def search(query: str, max_results: int = 5, **kw) -> list[dict]:
+        nonlocal searches_used
+        if searches_used >= 6:
+            return []
+        searches_used += 1
         res = await asyncio.to_thread(tav.search, query=query, search_depth="basic", max_results=max_results, **kw)
         return [r for r in res.get("results", []) if cited_https(r.get("url")) and r.get("content")]
 
@@ -145,10 +295,26 @@ async def worker(s: dict) -> None:
         items = await search(query, **kw)
         if kind == "competitor":
             items = [r for r in items if is_competitor(r)]
-        if kind == "review" and len({domain(r["url"]) for r in items}) < 2:
-            items += await search(f"{specialty} {trade} Chicago reviews complaints")
+        if kind == "review":
+            items = [r for r in items if review_domain(r["url"], review_sites) and "/search" not in r["url"].lower()]
+            if len({domain(r["url"]) for r in items}) < 2:
+                extra = await search(f"{specialty} {area} reviews complaints", include_domains=review_sites)
+                items += [r for r in extra if review_domain(r["url"], review_sites) and "/search" not in r["url"].lower()]
+            if len({domain(r["url"]) for r in items}) < 2:
+                forums = [site for site in review_sites if site != "yelp.com"] or review_sites
+                extra = await search(f"{area} {trade} review complaint forum", include_domains=forums)
+                items += [r for r in extra if review_domain(r["url"], forums) and "/search" not in r["url"].lower()]
         if kind == "platform":
             items = [r for r in items if chicago_platform(r)]
+            if lane(f"{trade} {specialty}") == "dental":
+                have = {domain(r["url"]) for r in items}
+                needed = {"zocdoc.com", "healthgrades.com", "ada.org"}
+                if len({d for d in have if any(d == n or d.endswith("." + n) for n in needed)}) < 2:
+                    extra = await search(
+                        f"{specialty} {area} Chicago",
+                        include_domains=["zocdoc.com", "healthgrades.com", "ada.org"],
+                    )
+                    items += extra
         seen_urls = {item["sourceUrl"] for item in s["liveTicker"]}
         gbp_hits = sum(1 for item in s["liveTicker"] if "support.google.com" in item["sourceUrl"])
         fresh = []
@@ -161,19 +327,28 @@ async def worker(s: dict) -> None:
                 gbp_hits += 1
             seen_urls.add(r["url"])
             fresh.append(r)
-            s["liveTicker"].append({"label": r.get("title") or r["url"], "sourceUrl": r["url"], "kind": kind})
+            s["liveTicker"].append({
+                "label": r.get("title") or r["url"],
+                "sourceUrl": r["url"],
+                "kind": kind,
+                "domain": domain(r["url"]),
+            })
         items = fresh
         s["evidenceCount"] = len(s["liveTicker"])
+        s["evidenceByKind"] = evidence_by_kind([{"kind": item["kind"]} for item in s["liveTicker"]])
         done += 1
         s["workerStage"] = STAGES[min(done, len(STAGES) - 1)]
         if kind == "competitor" and items:
-            s["dynamicQ2Hint"] = "Nearby: " + "; ".join((r.get("title") or r["url"])[:60] for r in items[:2])
+            nearby = "; ".join((r.get("title") or r["url"])[:60] for r in items[:2])
+            s["dynamicQ2Hint"] = f"{specialty} nearby: {nearby}"
         return items
 
+    # shortcut: no geocoding, so distance isn't enforced; upgrade with a geocoder plus a distance filter
+    zip_bit = f" {zip_code}" if zip_code else ""
     plan = [
-        ("competitor", run("competitor", f"{specialty} {trade} near {area} Chicago", max_results=8)),
-        ("review", run("review", f"{specialty} Chicago", include_domains=review_sites)),
-        ("platform", run("platform", f"{trade} {specialty} Chicago", include_domains=platform_sites)),
+        ("competitor", run("competitor", f"{specialty} {trade} near {area}{zip_bit}", max_results=8)),
+        ("review", run("review", f"{specialty} {area}", include_domains=review_sites)),
+        ("platform", run("platform", f"{specialty} {trade} {area}", include_domains=platform_sites)),
         ("platform", run("platform", "Google Business Profile choose primary business category", include_domains=["support.google.com"])),
     ]
     try:
@@ -188,6 +363,7 @@ async def worker(s: dict) -> None:
                                  "title": r.get("title") or r["url"], "content": r["content"]})
         s["evidence"] = evidence
         s["evidenceCount"] = len(evidence)
+        s["evidenceByKind"] = evidence_by_kind(evidence)
         top = [e for e in evidence if e["kind"] == "competitor"][:3]
         if top:
             try:
@@ -202,10 +378,16 @@ async def worker(s: dict) -> None:
         s["workerStage"], s["error"] = "error", explain(exc)
 
 
+@app.get("/api/presets")
+async def list_presets() -> list[dict]:
+    return PRESETS
+
+
 @app.post("/api/sessions")
-async def create_session(body: NewSession):
+async def create_session(body: IntakeV2):
     sid = uuid.uuid4().hex[:12]
     s = {"sessionId": sid, "business": body.model_dump(), "workerStage": STAGES[0], "evidenceCount": 0,
+         "evidenceByKind": {"competitor": 0, "review": 0, "platform": 0},
          "liveTicker": [], "evidence": [], "report": None}
     SESSIONS[sid] = s
     s["task"] = asyncio.create_task(worker(s))
@@ -221,7 +403,7 @@ def get_session(sid: str) -> dict:
 @app.get("/api/sessions/{sid}")
 async def read_session(sid: str):
     s = get_session(sid)
-    out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "liveTicker", "evidence")}
+    out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "evidenceByKind", "liveTicker", "evidence")}
     for k in ("dynamicQ2Hint", "error"):
         if k in s:
             out[k] = s[k]
@@ -290,6 +472,21 @@ def _selfcheck() -> None:
     assert got[0]["sourceUrl"].startswith("https://")
     assert cite([{"name": "p", "evidenceId": "E1"}], ev, {"platform"}) == []
     assert lane("Marine services / boat repair") == "boat" and lane("General dentist") == "dental" and lane("plumber") == "generic"
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app)
+    boat = PRESETS[0]["intake"]
+    bad_radius = {**boat, "radiusMiles": 4}
+    empty_services = {**boat, "services": []}
+    assert client.post("/api/sessions", json=bad_radius).status_code == 422
+    assert client.post("/api/sessions", json=empty_services).status_code == 422
+    chips = make_questions(IntakeV2.model_validate(boat))[0]["chips"]
+    assert all(not specialty_match(chip, boat["specialty"]) for chip in chips)
+    dental = PRESETS[1]["intake"]
+    dental_chips = make_questions(IntakeV2.model_validate(dental))[0]["chips"]
+    assert "TMJ treatment" not in dental_chips
+    assert "Cleanings" in dental_chips
+    assert chips == ["Captaining", "Charters", "Detailing"]
 
 
 def synthesize(s: dict, answers: dict) -> dict:
