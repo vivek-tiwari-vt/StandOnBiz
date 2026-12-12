@@ -1,12 +1,15 @@
 import asyncio
+import contextlib
 import json
 import os
 import re
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 import anthropic
+import httpx
 import tavily.errors
 from anthropic import Anthropic
 from dotenv import find_dotenv, load_dotenv
@@ -29,6 +32,74 @@ _claude: Anthropic | None = None
 SESSIONS: dict[str, dict] = {}
 
 
+def sb_key() -> str | None:
+    return os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+
+
+def supa() -> bool:
+    # Vercel has many instances and no background work, so sessions live in Supabase there.
+    # Local dev and tests keep the in-memory dict unless SESSION_STORE=supabase.
+    on = os.getenv("VERCEL") == "1" or os.getenv("SESSION_STORE") == "supabase"
+    return bool(on and os.getenv("SUPABASE_URL") and sb_key())
+
+
+async def _sb(method: str, params: dict | None = None, body: dict | None = None, prefer: str | None = None):
+    key = sb_key()
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        **({"Prefer": prefer} if prefer else {}),
+    }
+    response = await asyncio.to_thread(
+        httpx.request,
+        method,
+        os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/sessions",
+        params=params,
+        content=None if body is None else json.dumps(body),
+        headers=headers,
+        timeout=15,
+    )
+    response.raise_for_status()
+    return response.json() if response.content else None
+
+
+def stored(s: dict, **over) -> dict:
+    data = {k: v for k, v in s.items() if k != "task" and not str(k).startswith("_")}
+    data.update(over)
+    return {"data": data, "updated_at": datetime.now(timezone.utc).isoformat()}
+
+
+async def persist(s: dict) -> None:
+    if supa():
+        await _sb("POST", body={"id": s["sessionId"], **stored(s)}, prefer="resolution=merge-duplicates")
+
+
+async def claim(s: dict, from_stage: str, to_stage: str) -> bool:
+    rows = await _sb(
+        "PATCH",
+        {"id": f"eq.{s['sessionId']}", "data->>workerStage": f"eq.{from_stage}"},
+        stored(s, workerStage=to_stage),
+        prefer="return=representation",
+    )
+    if rows:
+        s["workerStage"] = to_stage
+    return bool(rows)
+
+
+async def run_saving(s: dict, coro) -> None:
+    if not supa():
+        return await coro
+    task = asyncio.ensure_future(coro)
+    try:
+        while not (await asyncio.wait({task}, timeout=0.5))[0]:
+            with contextlib.suppress(httpx.HTTPError):
+                await persist(s)
+    finally:
+        await persist(s)
+    return task.result()
+
+
 def cited_https(url: str | None) -> bool:
     if not url:
         return False
@@ -42,7 +113,7 @@ def cited_https(url: str | None) -> bool:
 def claude_client() -> Anthropic:
     global _claude
     if not os.getenv("ANTHROPIC_API_KEY"):
-        raise RuntimeError("Missing ANTHROPIC_API_KEY. Put it in .env before building the lane.")
+        raise RuntimeError("Claude key is missing. Add ANTHROPIC_API_KEY, then click Build my lane again.")
     if _claude is None:
         _claude = Anthropic()
     return _claude
@@ -153,8 +224,25 @@ class IntakeV2(BaseModel):
         return cleaned
 
 
+class FollowUpAnswers(BaseModel):
+    q1: str
+    q2: str
+
+    @field_validator("q1", "q2")
+    @classmethod
+    def limit_answer(cls, value: str) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Each answer must be a string")
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Each answer is required")
+        if len(cleaned) > 500:
+            raise ValueError("Each answer must be at most 500 characters")
+        return cleaned
+
+
 class Complete(BaseModel):
-    answers: dict[str, str]
+    answers: FollowUpAnswers
 
 
 PRESETS = [
@@ -386,30 +474,48 @@ async def list_presets() -> list[dict]:
 @app.post("/api/sessions")
 async def create_session(body: IntakeV2):
     sid = uuid.uuid4().hex[:12]
-    s = {"sessionId": sid, "business": body.model_dump(), "workerStage": STAGES[0], "evidenceCount": 0,
+    s = {"sessionId": sid, "business": body.model_dump(), "workerStage": "queued" if supa() else STAGES[0], "evidenceCount": 0,
          "evidenceByKind": {"competitor": 0, "review": 0, "platform": 0},
          "liveTicker": [], "evidence": [], "report": None}
-    SESSIONS[sid] = s
-    s["task"] = asyncio.create_task(worker(s))
-    return {"sessionId": sid, "workerStage": s["workerStage"], "questions": make_questions(body)}
+    if supa():
+        await persist(s)  # the first GET claims "queued" and runs the worker inside that request
+    else:
+        SESSIONS[sid] = s
+        s["task"] = asyncio.create_task(worker(s))
+    return {"sessionId": sid, "workerStage": STAGES[0], "questions": make_questions(body)}
 
 
-def get_session(sid: str) -> dict:
-    if sid not in SESSIONS:
+async def get_session(sid: str) -> dict:
+    if supa():
+        rows = await _sb("GET", {"id": f"eq.{sid}", "select": "data"})
+        s = rows[0]["data"] if rows else None
+    else:
+        s = SESSIONS.get(sid)
+    if s is None:
         raise HTTPException(404, "unknown session")
-    return SESSIONS[sid]
+    return s
+
+
+def session_payload(s: dict) -> dict:
+    out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "evidenceByKind", "liveTicker", "evidence")}
+    if out["workerStage"] == "queued":
+        out["workerStage"] = STAGES[0]
+    for k in ("dynamicQ2Hint", "error", "sectionErrors"):
+        if k in s:
+            out[k] = s[k]
+    # Progressive report: hide the lane payload until blueprints start so the UI
+    # only opens the report once Call A has been stored.
+    if s.get("report") and s["workerStage"] in {"synthesizing_blueprints", "report_ready"}:
+        out["report"] = s["report"]
+    return out
 
 
 @app.get("/api/sessions/{sid}")
 async def read_session(sid: str):
-    s = get_session(sid)
-    out = {k: s[k] for k in ("sessionId", "workerStage", "evidenceCount", "evidenceByKind", "liveTicker", "evidence")}
-    for k in ("dynamicQ2Hint", "error"):
-        if k in s:
-            out[k] = s[k]
-    if s["workerStage"] == "report_ready":
-        out["report"] = s["report"]
-    return out
+    s = await get_session(sid)
+    if supa() and s["workerStage"] == "queued" and await claim(s, "queued", STAGES[0]):
+        await run_saving(s, worker(s))
+    return session_payload(s)
 
 
 STR = {"type": "string"}
@@ -460,8 +566,54 @@ def cite(items: list[dict], evidence: list[dict], kinds: set[str]) -> list[dict]
         if end < len(c):
             cut = max(c.rfind(". ", 0, end), c.rfind(" ", 0, end))
             end = cut + 1 if cut > 80 else end
-        out.append({**it, "sourceUrl": e["url"], "sourceTitle": e["title"], "verbatimSnippet": c[:end].strip()})
+        snippet = c[:end].strip()
+        if snippet not in c:
+            snippet = c[: min(len(c), 280)]
+        out.append({**it, "sourceUrl": e["url"], "sourceTitle": e["title"], "verbatimSnippet": snippet})
     return out
+
+
+def rebuild_local_business(business: dict) -> str:
+    location = business.get("location") or {}
+    area = location.get("area") or ""
+    zip_code = location.get("zip")
+    schema: dict = {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "name": business.get("businessName") or "",
+        "areaServed": [part for part in (area, zip_code) if part],
+    }
+    url = business.get("websiteUrl")
+    if url:
+        schema["url"] = url
+    return json.dumps(schema, indent=2, ensure_ascii=False)
+
+
+def ensure_jsonld_schema(handout: dict, business: dict) -> None:
+    raw = handout.get("jsonLdSchema")
+    if isinstance(raw, (dict, list)):
+        handout["jsonLdSchema"] = json.dumps(raw, indent=2, ensure_ascii=False)
+        return
+    if isinstance(raw, str):
+        try:
+            json.loads(raw)
+            return
+        except json.JSONDecodeError:
+            pass
+    handout["jsonLdSchema"] = rebuild_local_business(business)
+
+
+def finalize_lane_report(rep: dict, session: dict) -> dict:
+    """Fill citations from evidence, scrub ids, validate JSON-LD, overwrite disclaimer."""
+    cleaned = json.loads(re.sub(r" ?\(E\d+(?:, ?E\d+)*\)", "", json.dumps(rep)))
+    evidence = session.get("evidence") or []
+    cleaned["competitors"] = cite(cleaned.get("competitors", []), evidence, {"competitor", "review"})
+    cleaned["platforms"] = cite(cleaned.get("platforms", []), evidence, {"platform"})
+    handout = cleaned.get("handout")
+    if isinstance(handout, dict):
+        ensure_jsonld_schema(handout, session.get("business") or {})
+        handout["disclaimer"] = DISCLAIMER
+    return cleaned
 
 
 def _selfcheck() -> None:
@@ -471,6 +623,38 @@ def _selfcheck() -> None:
     assert got[0]["verbatimSnippet"] in ev[0]["content"] and len(got[0]["verbatimSnippet"]) <= 280
     assert got[0]["sourceUrl"].startswith("https://")
     assert cite([{"name": "p", "evidenceId": "E1"}], ev, {"platform"}) == []
+    mixed = ev + [{"id": "E2", "kind": "platform", "url": "https://p.com", "title": "P", "content": "Directory listing for boat repair."}]
+    assert cite([{"name": "wrong", "evidenceId": "E2"}], mixed, {"competitor", "review"}) == []
+    review_ev = [{"id": "R1", "kind": "review", "url": "https://r.com", "title": "R", "content": "Slow callbacks and long waits at the yard."}]
+    review_hit = cite([{"name": "peer", "evidenceId": "R1"}], review_ev, {"competitor", "review"})
+    assert review_hit[0]["verbatimSnippet"] in review_ev[0]["content"]
+    bad_handout = {"jsonLdSchema": "{not json", "disclaimer": "model wrote this"}
+    intake = dict(PRESETS[0]["intake"])
+    ensure_jsonld_schema(bad_handout, intake)
+    parsed = json.loads(bad_handout["jsonLdSchema"])
+    assert parsed["@type"] == "LocalBusiness"
+    assert parsed["name"] == intake["businessName"]
+    served = parsed["areaServed"]
+    served_text = served if isinstance(served, str) else " ".join(str(item) for item in served)
+    assert intake["location"]["area"] in served_text
+    assert intake["location"]["zip"] in served_text
+    kept = {"jsonLdSchema": '{"@type":"LocalBusiness","name":"Keep me"}'}
+    ensure_jsonld_schema(kept, intake)
+    assert json.loads(kept["jsonLdSchema"])["name"] == "Keep me"
+    with_url = {**intake, "websiteUrl": "https://example.com/shop"}
+    missing = {"jsonLdSchema": None}
+    ensure_jsonld_schema(missing, with_url)
+    assert json.loads(missing["jsonLdSchema"])["url"] == "https://example.com/shop"
+    finalized = finalize_lane_report({
+        "competitors": [{"name": "wrong", "evidenceId": "E2"}, {"name": "ok", "evidenceId": "E1"}],
+        "platforms": [{"name": "dir", "evidenceId": "E2"}],
+        "handout": {"jsonLdSchema": "nope", "disclaimer": "ignore me", "oneLinePositioning": "Lane (E1)"},
+    }, {"evidence": mixed, "business": intake})
+    assert [c["name"] for c in finalized["competitors"]] == ["ok"]
+    assert finalized["platforms"][0]["verbatimSnippet"] in mixed[1]["content"]
+    assert finalized["handout"]["disclaimer"] == DISCLAIMER
+    assert "E1" not in finalized["handout"]["oneLinePositioning"]
+    json.loads(finalized["handout"]["jsonLdSchema"])
     assert lane("Marine services / boat repair") == "boat" and lane("General dentist") == "dental" and lane("plumber") == "generic"
     from fastapi.testclient import TestClient
 
@@ -502,35 +686,296 @@ def synthesize(s: dict, answers: dict) -> dict:
               "Do not invent URLs, prices or statistics. Never mention evidence ids in any text field. The handout must be ready to paste into a Google Business Profile and homepage.")
     r = claude_client().messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[REPORT_TOOL],
                                messages=[{"role": "user", "content": prompt}])
-    print(f"synthesize: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens}", flush=True)
+    print(f"synthesizing_lane: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens}", flush=True)
     if r.stop_reason == "max_tokens":
         raise RuntimeError("Claude ran out of output tokens before finishing the report")
     rep = next((b.input for b in r.content if b.type == "tool_use"), None)
     if rep is None or "handout" not in rep:
         raise RuntimeError("Claude returned no complete report; click Build my lane again")
-    rep = json.loads(re.sub(r" ?\(E\d+(?:, ?E\d+)*\)", "", json.dumps(rep)))  # evidence ids are for citing, not for owner-facing prose
-    rep["competitors"] = cite(rep.get("competitors", []), s["evidence"], {"competitor", "review"})
-    rep["platforms"] = cite(rep.get("platforms", []), s["evidence"], {"platform"})
-    rep["handout"]["disclaimer"] = DISCLAIMER
-    return rep
+    return finalize_lane_report(rep, s)
+
+
+WEBSITE_TOOL = {
+    "name": "submit_website_blueprint",
+    "description": "Submit the website blueprint that matches the locked lane.",
+    "input_schema": obj(
+        websiteBlueprint=obj(
+            hero=obj(headline=STR, subhead=STR, primaryCta=STR, secondaryCta=STR),
+            sections=arr(obj(id=STR, title=STR, purpose=STR, copy=STR)),
+            servicePages=arr(obj(slug=STR, title=STR, targetPhrase=STR, outline=arr(STR))),
+            trustSignals=arr(STR),
+            removeFromHomepage=arr(STR),
+            navigation=arr(STR),
+        ),
+    ),
+}
+
+ADS_TOOL = {
+    "name": "submit_ads_and_visibility",
+    "description": "Submit the ads blueprint and Google plus AI search visibility plan.",
+    "input_schema": obj(
+        adsBlueprint=obj(
+            googleSearch=obj(
+                campaignName=STR, geoTarget=STR,
+                keywords=arr(obj(phrase=STR, match={"type": "string", "enum": ["phrase", "exact"]})),
+                negativeKeywords=arr(STR),
+                headlines=arr(STR),
+                descriptions=arr(STR),
+                landingPage=STR,
+            ),
+            meta=obj(
+                audience=STR, geoRadiusMiles={"type": "integer"},
+                primaryText=STR, headline=STR, creativeIdea=STR,
+                cta={"type": "string", "enum": ["Send Message", "Call Now", "Learn More", "Get Quote"]},
+            ),
+            testPlan=arr(STR),
+        ),
+        searchVisibility=obj(
+            googleBusinessProfile=obj(
+                primaryCategory=STR, secondaryCategories=arr(STR), description=STR,
+                services=arr(STR), postIdeas=arr(STR),
+            ),
+            aiSearchAnswers=arr(obj(question=STR, answer=STR)),
+            reviewAsk=STR,
+            citationsToEarn=arr(obj(name=STR, why=STR, evidenceId=STR)),
+        ),
+    ),
+}
+
+
+def evidence_block(s: dict) -> str:
+    return "\n\n".join(
+        f"[{e['id']}] ({e['kind']}) {e['title']} — {e['url']}\n{e['content'][:1200]}"
+        + (f"\nPAGE EXTRACT: {e['extract']}" if e.get("extract") else "")
+        for e in s.get("evidence") or []
+    )
+
+
+def scrub_ids(payload: dict) -> dict:
+    return json.loads(re.sub(r" ?\(E\d+(?:, ?E\d+)*\)", "", json.dumps(payload)))
+
+
+def clip_words(text: str, limit: int) -> str:
+    value = str(text or "")
+    if len(value) <= limit:
+        return value
+    cut = value[:limit]
+    space = cut.rfind(" ")
+    return cut[:space] if space > 0 else cut
+
+
+def keep_under(items: list, limit: int) -> list[str]:
+    kept = []
+    for item in items or []:
+        text = str(item)
+        if len(text) <= limit:
+            kept.append(text)
+    return kept
+
+
+def enforce_website_limits(blueprint: dict) -> dict:
+    hero = dict(blueprint.get("hero") or {})
+    hero["headline"] = clip_words(hero.get("headline", ""), 70)
+    hero["subhead"] = clip_words(hero.get("subhead", ""), 160)
+    hero["primaryCta"] = clip_words(hero.get("primaryCta", ""), 25)
+    hero["secondaryCta"] = clip_words(hero.get("secondaryCta", ""), 25)
+    sections = []
+    for section in blueprint.get("sections") or []:
+        copy = str(section.get("copy") or "")
+        title = str(section.get("title") or "")
+        sections.append({
+            **section,
+            "title": clip_words(title, 60),
+            "copy": copy if len(copy) <= 600 else clip_words(copy, 600),
+        })
+    return {**blueprint, "hero": hero, "sections": sections}
+
+
+def enforce_ads_limits(blueprint: dict) -> dict:
+    search = dict(blueprint.get("googleSearch") or {})
+    headlines = keep_under(search.get("headlines") or [], 30)
+    descriptions = keep_under(search.get("descriptions") or [], 90)
+    search["headlines"] = headlines[:10]
+    search["descriptions"] = descriptions[:4]
+    meta = dict(blueprint.get("meta") or {})
+    meta["primaryText"] = clip_words(meta.get("primaryText", ""), 125)
+    meta["headline"] = clip_words(meta.get("headline", ""), 40)
+    return {**blueprint, "googleSearch": search, "meta": meta}
+
+
+def enforce_search_limits(visibility: dict) -> dict:
+    gbp = dict(visibility.get("googleBusinessProfile") or {})
+    gbp["description"] = clip_words(gbp.get("description", ""), 750)
+    answers = []
+    for item in visibility.get("aiSearchAnswers") or []:
+        answers.append({**item, "answer": clip_words(item.get("answer", ""), 320)})
+    return {**visibility, "googleBusinessProfile": gbp, "aiSearchAnswers": answers}
+
+
+def claude_tool_call(label: str, tool: dict, prompt: str) -> dict:
+    r = claude_client().messages.create(
+        model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[tool],
+        messages=[{"role": "user", "content": prompt}],
+    )
+    print(f"{label}: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens}", flush=True)
+    if r.stop_reason == "max_tokens":
+        raise RuntimeError(f"Claude ran out of output tokens before finishing {label}")
+    payload = next((b.input for b in r.content if b.type == "tool_use"), None)
+    if payload is None:
+        raise RuntimeError(f"Claude returned no {label} result; click Build my lane again")
+    return payload
+
+
+def locked_lane(lane_report: dict) -> dict:
+    differentiation = lane_report.get("differentiation") or {}
+    return {
+        "recommendedLane": differentiation.get("recommendedLane") or "",
+        "stopLeadingWith": differentiation.get("stopLeadingWith") or [],
+    }
+
+
+def synthesize_website(s: dict, answers: dict, lane_report: dict) -> dict:
+    locked = locked_lane(lane_report)
+    prompt = (
+        "You are writing a paste-ready website blueprint for a Chicago local business.\n\n"
+        f"BUSINESS INPUTS:\n{json.dumps(s['business'], indent=1)}\n\n"
+        f"OWNER ANSWERS:\n{json.dumps(answers, indent=1)}\n\n"
+        f"LOCKED LANE (must agree with this):\n{json.dumps(locked, indent=1)}\n\n"
+        f"LIVE WEB EVIDENCE (cite only by evidenceId):\n{evidence_block(s)}\n\n"
+        "Respond only by calling the submit_website_blueprint tool. "
+        "Hero headline ≤70, subhead ≤160, CTAs ≤25. Section copy ≤600. "
+        "Do not invent URLs, prices, dollar budgets, ranking promises or statistics. "
+        "Never mention evidence ids in any text field. Match the locked recommendedLane and stopLeadingWith."
+    )
+    payload = scrub_ids(claude_tool_call("synthesizing_blueprints_b", WEBSITE_TOOL, prompt))
+    blueprint = payload.get("websiteBlueprint")
+    if not isinstance(blueprint, dict):
+        raise RuntimeError("Claude returned no website blueprint")
+    return enforce_website_limits(blueprint)
+
+
+def synthesize_ads_visibility(s: dict, answers: dict, lane_report: dict) -> dict:
+    locked = locked_lane(lane_report)
+    prompt = (
+        "You are writing ads and Google plus AI search copy for a Chicago local business.\n\n"
+        f"BUSINESS INPUTS:\n{json.dumps(s['business'], indent=1)}\n\n"
+        f"OWNER ANSWERS:\n{json.dumps(answers, indent=1)}\n\n"
+        f"LOCKED LANE (must agree with this):\n{json.dumps(locked, indent=1)}\n\n"
+        f"LIVE WEB EVIDENCE (cite only by evidenceId):\n{evidence_block(s)}\n\n"
+        "Respond only by calling the submit_ads_and_visibility tool. "
+        "Search headlines ≤30 chars, descriptions ≤90. Meta primaryText ≤125, headline ≤40. "
+        "GBP description ≤750. AI search answers ≤320 and written to be quoted verbatim. "
+        "citationsToEarn must cite only (platform) evidence by evidenceId. "
+        "Do not invent URLs, prices, dollar budgets, ranking promises or statistics. "
+        "Never mention evidence ids in any text field. Match the locked recommendedLane and stopLeadingWith."
+    )
+    payload = scrub_ids(claude_tool_call("synthesizing_blueprints_c", ADS_TOOL, prompt))
+    ads = payload.get("adsBlueprint")
+    visibility = payload.get("searchVisibility")
+    if not isinstance(ads, dict) or not isinstance(visibility, dict):
+        raise RuntimeError("Claude returned no ads or search visibility blueprint")
+    citations = visibility.get("citationsToEarn") or []
+    filled = []
+    for item in citations:
+        cited = cite([dict(item)], s.get("evidence") or [], {"platform"})
+        if cited:
+            row = cited[0]
+            filled.append({"name": row.get("name") or item.get("name"), "why": row.get("why") or item.get("why"),
+                           "sourceUrl": row["sourceUrl"]})
+    visibility = enforce_search_limits({**visibility, "citationsToEarn": filled})
+    return {"adsBlueprint": enforce_ads_limits(ads), "searchVisibility": visibility}
+
+
+def merge_blueprint_results(s: dict, website_result, ads_result) -> None:
+    report = dict(s.get("report") or {})
+    errors = dict(s.get("sectionErrors") or {})
+    if isinstance(website_result, Exception):
+        errors["websiteBlueprint"] = explain(website_result)
+    elif isinstance(website_result, dict):
+        report["websiteBlueprint"] = website_result
+    if isinstance(ads_result, Exception):
+        errors["adsBlueprint"] = explain(ads_result)
+        errors["searchVisibility"] = explain(ads_result)
+    elif isinstance(ads_result, dict):
+        if ads_result.get("adsBlueprint"):
+            report["adsBlueprint"] = ads_result["adsBlueprint"]
+        if ads_result.get("searchVisibility"):
+            report["searchVisibility"] = ads_result["searchVisibility"]
+    s["report"] = report
+    if errors:
+        s["sectionErrors"] = errors
+        s["error"] = "; ".join(f"{key}: {msg}" for key, msg in errors.items())
+
+
+async def wait_for_worker(s: dict) -> dict:
+    if supa():
+        if s["workerStage"] == "queued" and await claim(s, "queued", STAGES[0]):
+            await run_saving(s, worker(s))
+        for _ in range(31):
+            if s["workerStage"] not in ("queued", *STAGES):
+                return s
+            await asyncio.sleep(1)
+            s = await get_session(s["sessionId"])
+        raise HTTPException(503, "Research is still running. Try Build my lane again.")
+    task = s.get("task")
+    if task is not None:
+        await task
+    return s
+
+
+async def finish_synthesis(s: dict, answers: dict) -> dict:
+    s.pop("error", None)
+    s.pop("sectionErrors", None)
+    s["report"] = None
+
+    async def synthesize_all() -> None:
+        s["workerStage"] = "synthesizing_lane"
+        s["report"] = await asyncio.to_thread(synthesize, s, answers)
+        s["workerStage"] = "synthesizing_blueprints"
+        website_result, ads_result = await asyncio.gather(
+            asyncio.to_thread(synthesize_website, s, answers, s["report"]),
+            asyncio.to_thread(synthesize_ads_visibility, s, answers, s["report"]),
+            return_exceptions=True,
+        )
+        merge_blueprint_results(s, website_result, ads_result)
+        s["workerStage"] = "report_ready"
+
+    try:
+        await run_saving(s, synthesize_all())
+    except Exception as exc:
+        s["report"] = None
+        s["workerStage"], s["error"] = "error", explain(exc)
+        await persist(s)
+        raise HTTPException(502, s["error"])
+    await persist(s)
+    return s["report"]
 
 
 @app.post("/api/sessions/{sid}/complete")
 async def complete(sid: str, body: Complete):
-    s = get_session(sid)
-    if s["report"]:
+    s = await get_session(sid)
+    answers = body.answers.model_dump()
+    if s.get("report") and s.get("workerStage") == "report_ready":
         return {"report": s["report"]}
-    await s["task"]
-    if s["workerStage"] == "error" and not s.get("evidence"):  # only a worker failure is final; a failed synthesis can be retried
-        raise HTTPException(502, s["error"])
-    s["workerStage"] = "synthesizing"
-    try:
-        s["report"] = await asyncio.to_thread(synthesize, s, body.answers)
-    except Exception as exc:
-        s["workerStage"], s["error"] = "error", explain(exc)
-        raise HTTPException(502, s["error"])
-    s["workerStage"] = "report_ready"
-    return {"report": s["report"]}
+    if supa():
+        s = await wait_for_worker(s)
+        if s.get("report") and s.get("workerStage") == "report_ready":
+            return {"report": s["report"]}
+        if str(s.get("workerStage", "")).startswith("synthesizing"):
+            raise HTTPException(409, "The report is already being built")
+        if s["workerStage"] == "error" and not s.get("evidence"):
+            raise HTTPException(502, s.get("error") or "Research failed before any sources were collected.")
+        if not await claim(s, s["workerStage"], "synthesizing_lane"):
+            raise HTTPException(409, "The report is already being built")
+        return {"report": await finish_synthesis(s, answers)}
+    lock = s.setdefault("_complete_lock", asyncio.Lock())
+    async with lock:
+        if s.get("report") and s.get("workerStage") == "report_ready":
+            return {"report": s["report"]}
+        s = await wait_for_worker(s)
+        if s["workerStage"] == "error" and not s.get("evidence"):  # only a worker failure is final; a failed synthesis can be retried
+            raise HTTPException(502, s.get("error") or "Research failed before any sources were collected.")
+        return {"report": await finish_synthesis(s, answers)}
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent.parent / "frontend", html=True, check_dir=False), name="frontend")
