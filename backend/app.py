@@ -4,6 +4,7 @@ import os
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 import anthropic
 import tavily.errors
@@ -57,14 +58,14 @@ class Complete(BaseModel):
 
 
 def make_questions(s: NewSession) -> list[dict]:
-    t = f"{s.trade} {s.suspectedSpecialty}".lower()
-    if re.search(r"boat|marine|hull|marina|yacht|fiberglass", t):
+    kind = lane(f"{s.trade} {s.suspectedSpecialty}")
+    if kind == "boat":
         q1 = ("Which broad services should stop leading your page one (charters, captaining, general work), "
               "and is your specialty emergency/same-week work or scheduled?",
               ["Drop charters and captaining from page one", "Emergency / same-week repair only", "Scheduled seasonal work too"])
         q2 = ("What proof can you show that a nearby shop can't?",
               ["Before/after hull photos", "Same-day dockside photo triage", "Written scope before haul-out", "Years / licenses / insurance"])
-    elif re.search(r"dent|tmj|orthodon|jaw", t):
+    elif kind == "dental":
         q1 = ("Which broad services should stop leading your page one (cleanings, whitening), "
               "and is your specialty urgent same-week care or scheduled?",
               ["Drop whitening and cleaning ads", "Same-week pain appointments", "Scheduled consults only"])
@@ -79,38 +80,71 @@ def make_questions(s: NewSession) -> list[dict]:
     return [{"id": "q1", "text": q1[0], "chips": q1[1]}, {"id": "q2", "text": q2[0], "chips": q2[1]}]
 
 
+BOAT = r"boat|marine|hull|marina|yacht|fiberglass"
+DENTAL = r"dent|tmj|orthodon|jaw"
+SITES = {  # lane -> (review/forum domains, platform domains)
+    "boat": (["yelp.com", "reddit.com", "thehulltruth.com", "boatdesign.net"],
+             ["boatplanet.com", "marinas.com", "boatus.com", "chicagoharbors.info", "discoverboating.com", "yelp.com"]),
+    "dental": (["reddit.com", "yelp.com", "ratemds.com", "realself.com"], ["zocdoc.com", "healthgrades.com", "ada.org", "yelp.com"]),
+    "generic": (["yelp.com", "reddit.com"], ["yelp.com", "angi.com", "thumbtack.com", "bbb.org"]),
+}
+NOT_COMPETITORS = {d for pair in SITES.values() for ds in pair for d in ds} | {"support.google.com"}
+
+
+def lane(text: str) -> str:
+    return "boat" if re.search(BOAT, text.lower()) else "dental" if re.search(DENTAL, text.lower()) else "generic"
+
+
+def domain(url: str) -> str:
+    return urlparse(url).netloc.lower().removeprefix("www.")
+
+
+def is_competitor(r: dict) -> bool:
+    d = domain(r["url"])
+    return not any(d == x or d.endswith("." + x) for x in NOT_COMPETITORS) \
+        and not re.search(r"how[- ]to|/blog/|steps", f"{r['url']} {r.get('title', '')}".lower())
+
+
 async def worker(s: dict) -> None:
     b = s["business"]
     specialty, trade, area = b["suspectedSpecialty"], b["trade"], b["chicagoArea"]
-    plan = [
-        ("competitor", f"{specialty} {trade} near {area} Chicago"),
-        ("review", f"{trade} {specialty} Chicago reviews complaints slow callback surprise bill"),
-        ("platform", f"best directories and platforms to list a {trade} business in Chicago {specialty}"),
-    ]
-    done = 0
+    review_sites, platform_sites = SITES[lane(f"{trade} {specialty}")]
+    done, total = 0, 4
 
-    async def run(kind: str, query: str) -> list[dict]:
+    async def search(query: str, max_results: int = 5, **kw) -> list[dict]:
+        res = await asyncio.to_thread(tav.search, query=query, search_depth="basic", max_results=max_results, **kw)
+        return [r for r in res.get("results", []) if str(r.get("url", "")).startswith("https://") and r.get("content")]
+
+    async def run(kind: str, query: str, **kw) -> list[dict]:
         nonlocal done
-        res = await asyncio.to_thread(tav.search, query=query, search_depth="basic", max_results=5)
-        items = [r for r in res.get("results", []) if str(r.get("url", "")).startswith("https://") and r.get("content")]
+        items = await search(query, **kw)
+        if kind == "competitor":
+            items = [r for r in items if is_competitor(r)]
+        if kind == "review" and len({domain(r["url"]) for r in items}) < 2:
+            items += await search(f"{specialty} {trade} Chicago reviews complaints")
         for r in items:
             s["liveTicker"].append({"label": r.get("title") or r["url"], "sourceUrl": r["url"], "kind": kind})
         s["evidenceCount"] = len(s["liveTicker"])
         done += 1
-        if done < len(STAGES):
-            s["workerStage"] = STAGES[done]
+        s["workerStage"] = STAGES[min(done, len(STAGES) - 1)]
         if kind == "competitor" and items:
             s["dynamicQ2Hint"] = "Nearby: " + "; ".join((r.get("title") or r["url"])[:60] for r in items[:2])
         return items
 
+    plan = [
+        ("competitor", run("competitor", f"{specialty} {trade} near {area} Chicago", max_results=8)),
+        ("review", run("review", f"{specialty} Chicago", include_domains=review_sites)),
+        ("platform", run("platform", f"{trade} {specialty} Chicago", include_domains=platform_sites)),
+        ("platform", run("platform", "Google Business Profile choose primary business category", include_domains=["support.google.com"])),
+    ]
     try:
-        results = await asyncio.gather(*(run(k, q) for k, q in plan))
+        results = await asyncio.gather(*(c for _, c in plan))
         evidence, seen = [], set()
         for (kind, _), items in zip(plan, results):
             for r in items:
-                if r["url"] in seen:
+                if domain(r["url"]) in seen:
                     continue
-                seen.add(r["url"])
+                seen.add(domain(r["url"]))
                 evidence.append({"id": f"E{len(evidence) + 1}", "kind": kind, "url": r["url"],
                                  "title": r.get("title") or r["url"], "content": r["content"]})
         s["evidence"] = evidence
@@ -194,11 +228,11 @@ WEDGE = """3-step wedge formula:
 3. Lead with an operational contrast guarantee: turn the competitors' top friction point into the owner's concrete operational standard (e.g. same-day photo triage, written scope before work, upfront flat-rate pricing)."""
 
 
-def cite(items: list[dict], evidence: list[dict]) -> list[dict]:
+def cite(items: list[dict], evidence: list[dict], kinds: set[str]) -> list[dict]:
     by_id, out = {e["id"]: e for e in evidence}, []
     for it in items:
         e = by_id.get(it.pop("evidenceId", None))
-        if not e:
+        if not e or e["kind"] not in kinds:
             continue
         c = e["content"]
         end = min(len(c), 280)
@@ -210,11 +244,13 @@ def cite(items: list[dict], evidence: list[dict]) -> list[dict]:
 
 
 def _selfcheck() -> None:
-    ev = [{"id": "E1", "url": "https://a.com", "title": "A", "content": "Hull repair. " * 40}]
-    got = cite([{"name": "x", "evidenceId": "E1"}, {"name": "y", "evidenceId": "E9"}, {"name": "z"}], ev)
+    ev = [{"id": "E1", "kind": "competitor", "url": "https://a.com", "title": "A", "content": "Hull repair. " * 40}]
+    got = cite([{"name": "x", "evidenceId": "E1"}, {"name": "y", "evidenceId": "E9"}, {"name": "z"}], ev, {"competitor", "review"})
     assert [g["name"] for g in got] == ["x"]
     assert got[0]["verbatimSnippet"] in ev[0]["content"] and len(got[0]["verbatimSnippet"]) <= 280
     assert got[0]["sourceUrl"].startswith("https://")
+    assert cite([{"name": "p", "evidenceId": "E1"}], ev, {"platform"}) == []
+    assert lane("Marine services / boat repair") == "boat" and lane("General dentist") == "dental" and lane("plumber") == "generic"
 
 
 def synthesize(s: dict, answers: dict) -> dict:
@@ -226,16 +262,19 @@ def synthesize(s: dict, answers: dict) -> dict:
               f"BUSINESS INPUTS:\n{json.dumps(s['business'], indent=1)}\n\nOWNER ANSWERS:\n{json.dumps(answers, indent=1)}\n\n"
               f"LIVE WEB EVIDENCE (cite only by evidenceId):\n{ev}\n\n"
               "Respond only by calling the submit_report tool. 3-6 competitors and 3-5 platforms, each citing the evidenceId "
-              "of the evidence item that supports it; competitors must be real nearby businesses named in the evidence. "
+              "of the evidence item that supports it; competitors may cite only (competitor) or (review) evidence, platforms only (platform) evidence; competitors must be real nearby businesses named in the evidence. "
               "Do not invent URLs, prices or statistics. Never mention evidence ids in any text field. The handout must be ready to paste into a Google Business Profile and homepage.")
-    r = claude.messages.create(model=MODEL, max_tokens=6000, thinking={"type": "between_tools"}, tools=[REPORT_TOOL],
+    r = claude.messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[REPORT_TOOL],
                                messages=[{"role": "user", "content": prompt}])
+    print(f"synthesize: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens}", flush=True)
+    if r.stop_reason == "max_tokens":
+        raise RuntimeError("Claude ran out of output tokens before finishing the report")
     rep = next((b.input for b in r.content if b.type == "tool_use"), None)
-    if rep is None:
-        raise RuntimeError("Claude did not call submit_report")
+    if rep is None or "handout" not in rep:
+        raise RuntimeError("Claude returned no complete report; click Build my lane again")
     rep = json.loads(re.sub(r" ?\(E\d+(?:, ?E\d+)*\)", "", json.dumps(rep)))  # evidence ids are for citing, not for owner-facing prose
-    rep["competitors"] = cite(rep.get("competitors", []), s["evidence"])
-    rep["platforms"] = cite(rep.get("platforms", []), s["evidence"])
+    rep["competitors"] = cite(rep.get("competitors", []), s["evidence"], {"competitor", "review"})
+    rep["platforms"] = cite(rep.get("platforms", []), s["evidence"], {"platform"})
     rep["handout"]["disclaimer"] = DISCLAIMER
     return rep
 
@@ -246,7 +285,7 @@ async def complete(sid: str, body: Complete):
     if s["report"]:
         return {"report": s["report"]}
     await s["task"]
-    if s["workerStage"] == "error":
+    if s["workerStage"] == "error" and not s.get("evidence"):  # only a worker failure is final; a failed synthesis can be retried
         raise HTTPException(502, s["error"])
     s["workerStage"] = "synthesizing"
     try:
