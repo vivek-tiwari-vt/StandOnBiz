@@ -387,6 +387,7 @@ async def worker(s: dict) -> None:
     area = b["location"]["area"]
     zip_code = b["location"].get("zip") or ""
     review_sites, platform_sites = SITES[lane(f"{trade} {specialty}")]
+    directory_sites = [site for site in platform_sites if site not in review_sites]
     done = 0
     searches_used = 0
 
@@ -414,7 +415,7 @@ async def worker(s: dict) -> None:
                 items += [r for r in extra if review_domain(r["url"], forums) and "/search" not in r["url"].lower()]
         if kind == "platform":
             items = [r for r in items if chicago_platform(r)]
-            if kw.get("include_domains") == platform_sites and lane(f"{trade} {specialty}") == "dental":
+            if kw.get("include_domains") == directory_sites and lane(f"{trade} {specialty}") == "dental":
                 have = {domain(r["url"]) for r in items}
                 needed = {"zocdoc.com", "healthgrades.com", "ada.org"}
                 if len({d for d in have if any(d == n or d.endswith("." + n) for n in needed)}) < 2:
@@ -456,7 +457,8 @@ async def worker(s: dict) -> None:
     plan = [
         ("competitor", run("competitor", f"{specialty} {trade} near {area}{zip_bit}", max_results=8)),
         ("review", run("review", f"{specialty} {area}", include_domains=review_sites)),
-        ("platform", run("platform", f"{specialty} {trade} {area}", include_domains=platform_sites)),
+        ("platform", run("platform", f"{trade} {area} directory", max_results=8,
+                         include_domains=directory_sites)),
         ("platform", run("platform", "Google Business Profile choose primary business category", include_domains=["support.google.com"])),
     ]
     try:
@@ -579,6 +581,8 @@ def cite(items: list[dict], evidence: list[dict], kinds: set[str]) -> list[dict]
         it = dict(item)
         e = by_id.get(it.pop("evidenceId", None))
         if not e or e["kind"] not in kinds or not cited_https(e["url"]):
+            continue
+        if e["kind"] == "platform" and any(row["sourceUrl"] == e["url"] for row in out):
             continue
         c = e["content"]
         end = min(len(c), 280)
@@ -705,7 +709,7 @@ def synthesize(s: dict, answers: dict) -> dict:
     prompt = (f"You are a Chicago local-business positioning strategist.\n\n{WEDGE}\n\n"
               f"BUSINESS INPUTS:\n{json.dumps(s['business'], indent=1)}\n\nOWNER ANSWERS (q1 = services they will stop leading with, q2 = proof they can show):\n{json.dumps(answers, indent=1)}\n\n"
               f"LIVE WEB EVIDENCE (cite only by evidenceId):\n{evidence_block(s)}\n\n"
-              "Respond only by calling the submit_report tool. 3-6 competitors and 3-5 platforms, each citing the evidenceId "
+              "Respond only by calling the submit_report tool. 3-6 competitors and 3-5 distinct platforms (fewer if necessary, never reuse a platform source), each citing the evidenceId "
               "of the evidence item that supports it; competitors may cite only (competitor) or (review) evidence, platforms only (platform) evidence; competitors must be real nearby businesses named in the evidence. "
               "stopLeadingWith lists the services from the owner's q1 answer, phrased as short service names. "
               f"Do not invent URLs, prices or statistics. {COPY_RULES} Include exactly 5 search phrases, 3 FAQs and 7 daily actions. The handout must be ready to paste into a Google Business Profile and homepage.")
@@ -905,7 +909,7 @@ def synthesize_ads_visibility(s: dict, answers: dict, report: dict) -> dict:
         f"Meta headline at most 40, geoRadiusMiles {intake['radiusMiles']}; negativeKeywords include every STOP LEADING WITH service; "
         "landingPage must be a relative path beginning with /; testPlan is two steps, one for each week. "
         "GBP description at most 700 characters, specialty first, area named; 3-5 aiSearchAnswers, each answer at most 300 characters in plain "
-        "sentences naming the business, the specialty and the area first, no superlatives; 3-5 citationsToEarn, each citing the evidenceId of a "
+        "sentences naming the business, the specialty and the area first, no superlatives; 3-5 distinct citationsToEarn (fewer if necessary, never reuse a platform source), each citing the evidenceId of a "
         "(platform) evidence item. Use the support.google.com evidence for a real GBP category name.")
     result = scrub_ids(call(ADS_TOOL, prompt, "call C (ads+visibility)"))
     return {
@@ -972,7 +976,7 @@ async def finish_synthesis(s: dict, answers: dict) -> None:
         await run_saving(s, synthesize_all())
     except Exception as exc:
         s["report"] = None
-        s["workerStage"], s["error"] = "error", explain(exc, "Research service tavily")
+        s["workerStage"], s["error"] = "error", explain(exc)
         await persist(s)
         raise HTTPException(502, s["error"])
 

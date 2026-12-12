@@ -37,6 +37,7 @@ let reportStamp = "";
 let pollOrder = 0;
 let latestPoll = 0;
 let timer = null;
+let buildDeadline = null;
 let ui = {};
 let presets = [];
 let intakeStep = 0;
@@ -113,6 +114,7 @@ function stepForField(field) {
 }
 
 function stopPolling() {
+  clearTimeout(buildDeadline);
   if (timer) {
     clearInterval(timer);
     latestPoll = pollOrder;
@@ -447,6 +449,13 @@ const views = {
       setErr(err, "");
       if (!timer) startPolling();
       const id = session.sessionId;
+      // A killed serverless request can leave a claimed session with no worker.
+      buildDeadline = setTimeout(() => {
+        stopPolling();
+        ui.err.replaceChildren(h("span", {}, "This report is taking too long. "),
+          h("a", { href: "?start=1" }, "Start over"), h("span", {}, " or "),
+          h("a", { href: "?fallback=" + (tradeKind(intake.trade) === "dental" ? "dental" : "demo") }, "open an example report"));
+      }, 300_000);
       try {
         const r = await api(`/api/sessions/${id}/complete`, "POST",
           { answers: { q1: answers.q1.value, q2: answers.q2.value } });
@@ -457,6 +466,7 @@ const views = {
           if (!timer) startPolling();
           return;
         }
+        clearTimeout(buildDeadline);
         btn.disabled = false;
         btn.textContent = "Build my lane";
         setErr(err, "Could not build your report. " + e.message);

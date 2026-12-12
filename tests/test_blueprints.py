@@ -121,3 +121,10 @@ async def test_dental_fallback_only_runs_for_trade_directories(monkeypatch):
     await appmod.worker(session)
     assert session["workerStage"] == "worker_done"
     assert fake.search_queries.count(f"{intake['specialty']} {intake['location']['area']} Chicago") == 1
+
+
+def test_platform_advice_does_not_count_the_same_source_as_multiple_listings():
+    evidence = [{"id": "E1", "kind": "platform", "url": "https://list.example", "title": "Directory", "content": "Local listings"}]
+    advice = [{"name": name, "evidenceId": "E1"} for name in ("Directory", "Directory categories")]
+    rows = appmod.cite(advice, evidence, {"platform"})
+    assert [row["name"] for row in rows] == ["Directory"]

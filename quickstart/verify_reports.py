@@ -28,7 +28,7 @@ def verify(report, evidence=None):
     assert len(meta["primaryText"]) <= 125 and len(meta["headline"]) <= 40
     visibility = report["searchVisibility"]
     assert len(visibility["googleBusinessProfile"]["description"]) <= 750
-    assert len(visibility["aiSearchAnswers"]) >= 3 and len(visibility["citationsToEarn"]) >= 2
+    assert len(visibility["aiSearchAnswers"]) >= 3 and len({item["sourceUrl"] for item in visibility["citationsToEarn"]}) >= 2
     for items, kinds in [(report["competitors"], {"competitor", "review"}),
                          (report["platforms"] + visibility["citationsToEarn"], {"platform"})]:
         assert items
