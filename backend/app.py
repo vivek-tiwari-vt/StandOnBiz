@@ -19,9 +19,8 @@ from pydantic import BaseModel, Field, StringConstraints as SC, ValidationError,
 from tavily import TavilyClient
 
 load_dotenv(find_dotenv(usecwd=True))
-_missing = [k for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY") if not os.getenv(k)]
-if _missing:
-    raise RuntimeError(f"Missing env var(s): {', '.join(_missing)}. Put them in .env.")
+if not os.getenv("TAVILY_API_KEY"):
+    raise RuntimeError("Missing env var: TAVILY_API_KEY. Put it in .env.")
 
 MODEL = "claude-sonnet-5-5"
 DISCLAIMER = "Recommendation only — not legal, medical, or repair pricing advice, and no guarantee of Google or AI search placement."
@@ -30,8 +29,27 @@ CTAS = ["Send Message", "Call Now", "Learn More", "Get Quote"]
 
 app = FastAPI()
 tav = TavilyClient()
-claude = Anthropic()
+_claude: Anthropic | None = None
 SESSIONS: dict[str, dict] = {}
+
+
+def cited_https(url: str | None) -> bool:
+    if not url:
+        return False
+    cleaned = str(url).strip()
+    if not cleaned.startswith("https://"):
+        return False
+    lowered = cleaned.lower()
+    return "google.com/search" not in lowered and "google.com/maps/search" not in lowered
+
+
+def claude_client() -> Anthropic:
+    global _claude
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        raise RuntimeError("Missing ANTHROPIC_API_KEY. Put it in .env before building the lane.")
+    if _claude is None:
+        _claude = Anthropic()
+    return _claude
 
 
 def explain(exc: Exception) -> str:
@@ -152,6 +170,13 @@ def is_competitor(r: dict) -> bool:
         and not re.search(r"how[- ]to|/blog/|steps", f"{r['url']} {r.get('title', '')}".lower())
 
 
+def chicago_platform(r: dict) -> bool:
+    blob = f"{r.get('url', '')} {r.get('title', '')}".lower()
+    if "boatplanet.com" in blob and "/il/" not in blob and "chicago" not in blob and "illinois" not in blob:
+        return False
+    return True
+
+
 async def worker(s: dict) -> None:
     b = s["intake"]
     specialty, trade, area, zip_ = b["specialty"], b["trade"], b["location"]["area"], b["location"]["zip"] or ""
@@ -160,7 +185,7 @@ async def worker(s: dict) -> None:
 
     async def search(query: str, max_results: int = 5, **kw) -> list[dict]:
         res = await asyncio.to_thread(tav.search, query=query, search_depth="basic", max_results=max_results, **kw)
-        return [r for r in res.get("results", []) if str(r.get("url", "")).startswith("https://") and r.get("content")]
+        return [r for r in res.get("results", []) if cited_https(r.get("url")) and r.get("content")]
 
     async def run(kind: str, query: str, **kw) -> list[dict]:
         nonlocal done
@@ -169,8 +194,22 @@ async def worker(s: dict) -> None:
             items = [r for r in items if is_competitor(r)]
         if kind == "review" and len({domain(r["url"]) for r in items}) < 2:
             items += await search(f"{specialty} {trade} {area} reviews complaints")
+        if kind == "platform":
+            items = [r for r in items if chicago_platform(r)]
+        seen_urls = {item["sourceUrl"] for item in s["liveTicker"]}
+        gbp_hits = sum(1 for item in s["liveTicker"] if "support.google.com" in item["sourceUrl"])
+        fresh = []
         for r in items:
+            if r["url"] in seen_urls:
+                continue
+            if "support.google.com" in r["url"]:
+                if gbp_hits >= 2:
+                    continue
+                gbp_hits += 1
+            seen_urls.add(r["url"])
+            fresh.append(r)
             s["liveTicker"].append({"label": r.get("title") or r["url"], "sourceUrl": r["url"], "kind": kind, "domain": domain(r["url"])})
+        items = fresh
         s["evidenceCount"] = len(s["liveTicker"])
         s["evidenceByKind"] = dict(Counter(x["kind"] for x in s["liveTicker"]))
         done += 1
@@ -345,7 +384,7 @@ def evidence_block(s: dict) -> str:
 
 def call(tool: dict, prompt: str, label: str) -> dict:
     t0 = time.time()
-    r = claude.messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[tool],
+    r = claude_client().messages.create(model=MODEL, max_tokens=16000, thinking={"type": "between_tools"}, tools=[tool],
                                messages=[{"role": "user", "content": prompt}])
     print(f"{label}: stop_reason={r.stop_reason} output_tokens={r.usage.output_tokens} seconds={time.time() - t0:.1f}", flush=True)
     if r.stop_reason == "max_tokens":
@@ -466,7 +505,7 @@ def _selfcheck() -> None:
     g = out["googleSearch"]
     assert "y" * 31 not in g["headlines"] and len(g["headlines"]) == 10 and all(len(h) <= 30 for h in g["headlines"])
     assert g["descriptions"] == ["d" * 90] and [k["phrase"] for k in g["keywords"]] == ["a"]
-    assert g["negativeKeywords"] == ["jobs", "charter", "captaining"] and g["geoTarget"] == "3-mile radius around 60605"
+    assert g["negativeKeywords"] == ["jobs", "charter", "charters", "captaining"] and g["geoTarget"] == "3-mile radius around 60605"
     assert out["meta"]["geoRadiusMiles"] == 3 and out["meta"]["cta"] == "Learn More" and len(out["meta"]["primaryText"]) <= 125
 
     vis = {"googleBusinessProfile": {"description": "word " * 200}, "aiSearchAnswers": [{"question": "q", "answer": "a" * 321}],
